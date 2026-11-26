@@ -94,7 +94,7 @@ Kalkulator rasio dan timer berjalan sepenuhnya di sisi klien (*client-side*), se
 ### Profil, Pengaturan, dan Arsip Data
 
 - **Profil Pengembang**: Informasi pembuat aplikasi, program studi, universitas, identitas NIM, dan tautan repositori GitHub.
-- **Login dan akun**: Autentikasi ID/password dengan peran `user` dan `admin`. Password di-hash dengan scrypt; sesi bertoken acak disimpan sebagai hash dan berlaku 30 hari. Registrasi mandiri belum tersedia; akun demo dibuat melalui seed.
+- **Login dan akun**: Autentikasi ID/password dengan peran `user` dan `admin`. Pengguna dapat mendaftar dengan ID unik; endpoint pendaftaran selalu membuat peran `user`, sedangkan akun admin disediakan melalui seed. Password di-hash dengan scrypt; sesi bertoken acak disimpan sebagai hash dan berlaku 30 hari.
 - **Komunitas**: Halaman `/community` menampilkan hanya seduhan yang pemiliknya tandai publik kepada pengguna yang login.
 - **Panel admin**: Halaman `/admin` menampilkan ringkasan pengguna, koleksi biji kopi, dan seduhan lintas akun. Admin dapat mengatur visibilitas seduhan, mengedit atau mengarsipkan seduhan publik.
 - **Arsip**: Tempat mengelola data milik akun aktif yang dinonaktifkan sementara. Mengarsipkan Biji Kopi turut mengarsipkan seluruh seduhan aktif terkait, publik maupun pribadi. Mengarsipkan sebuah seduhan tidak mengarsipkan Biji Kopi. Pemulihan Biji Kopi memulihkan hanya seduhan yang ikut terarsip bersamanya; seduhan yang telah diarsipkan mandiri tetap berada di Arsip.
@@ -161,6 +161,7 @@ Seluruh endpoint API disajikan melalui rute berawalan `/api`:
 | `GET` | `/api/health` | Pemeriksaan status dan koneksi basis data server |
 | `GET` | `/api/methods` | Mengambil data preset dan rasio metode seduh |
 | `POST` | `/api/auth/login` | Login memakai ID dan password; endpoint dibatasi laju percobaan |
+| `POST` | `/api/auth/register` | Membuat akun pengguna dan sesi; akun baru tidak dapat memilih peran admin |
 | `GET` | `/api/auth/me` | Mengambil identitas akun sesi aktif |
 | `POST` | `/api/auth/logout` | Mengakhiri sesi aktif |
 | `GET` | `/api/beans` | Mengambil daftar biji kopi aktif (pencarian, filter, pagination) |
@@ -237,7 +238,7 @@ Pengujian sistem yang telah dieksekusi secara berkala selama pengembangan melipu
 
 ## 10. Batasan Sistem yang Diketahui
 
-1. **Pengelolaan Akun**: Belum tersedia registrasi mandiri atau UI untuk membuat akun. Akun disediakan melalui proses seed; gunakan password kuat dan environment variable khusus sebelum menjalankan seed di produksi.
+1. **Pengelolaan Akun**: Registrasi mandiri hanya menyediakan peran `user`; belum tersedia UI untuk membuat akun admin. Akun admin disediakan melalui proses seed. Gunakan password kuat dan environment variable khusus sebelum menjalankan seed di produksi.
 2. **Sinkronisasi Offline Tulis**: Operasi penulisan atau perubahan data ke basis data memerlukan sambungan internet aktif; belum tersedia antrean sinkronisasi lokal (*background sync queue*) saat perangkat offline.
 3. **Ukuran Foto Biji Kopi**: Foto unggahan dikompres dan dibatasi sebelum disimpan sebagai data URL pada PostgreSQL. Penyimpanan foto tersebut memperbesar ukuran data profil dan respons API dibandingkan URL eksternal.
 4. **Kuota Layanan Cloud Gratis**: Platform hosting gratis memiliki batas kuota bulanan serta potensi jeda respons awal (*cold start*) pada fungsi serverless.

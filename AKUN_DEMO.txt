@@ -16,5 +16,9 @@ Peran    : user
 Siapkan akun dengan menjalankan:
   npm run seed --prefix server
 
+Jika login ditolak, pastikan seed dijalankan terhadap database yang sama dengan
+DATABASE_URL yang dipakai backend. Seed produksi memakai password dari
+SEED_ADMIN_PASSWORD dan SEED_USER_PASSWORD, bukan password demo di atas.
+
 Di produksi, atur SEED_ADMIN_PASSWORD dan SEED_USER_PASSWORD dengan password
 yang berbeda dan kuat (minimal 12 karakter) sebelum menjalankan seed.

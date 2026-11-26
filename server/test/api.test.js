@@ -54,6 +54,24 @@ async function addBean() {
 }
 
 describe('SeduhLog API', () => {
+  it('mendaftarkan akun pengguna dengan password ter-hash dan tidak mengizinkan self-assignment admin', async () => {
+    const loginId = `kopi_${randomUUID().replace(/-/g, '').slice(0, 8)}`;
+    const password = 'password-baru-123';
+    const registration = await supertest(app).post('/api/auth/register').send({
+      loginId, password, role: 'admin'
+    }).expect(201);
+    expect(registration.body.data.user).toMatchObject({ loginId, role: 'user' });
+    expect(registration.body.data).not.toHaveProperty('password');
+    const account = await getPool().query('SELECT password_hash FROM users WHERE login_id = $1', [loginId]);
+    expect(account.rows[0].password_hash).toMatch(/^scrypt\$/);
+    expect(account.rows[0].password_hash).not.toBe(password);
+    await supertest(app).get('/api/beans')
+      .set('Authorization', `Bearer ${registration.body.data.token}`).expect(200);
+    await supertest(app).post('/api/auth/register').send({ loginId, password }).expect(409);
+    await supertest(app).post('/api/auth/register').send({ loginId: 'aa', password: 'short' }).expect(400);
+    await supertest(app).post('/api/auth/register').send({ loginId: 'ADMIN', password }).expect(409);
+    await getPool().query('DELETE FROM users WHERE login_id = $1', [loginId]);
+  });
   it('mewajibkan login dan memisahkan data antar akun', async () => {
     await supertest(app).get('/api/beans').expect(401);
     const bean = await addBean();

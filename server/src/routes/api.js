@@ -3,7 +3,7 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { getPool } from '../db/pool.js';
 import { asyncHandler, badRequest, response } from '../middleware/errors.js';
-import { login, logout, requireAdmin, requireAuth } from '../middleware/auth.js';
+import { login, logout, register, requireAdmin, requireAuth } from '../middleware/auth.js';
 import { getHealth, getMethods } from '../controllers/meta.js';
 import { beanSchema, brewSchema } from '../validators/api.js';
 
@@ -98,10 +98,12 @@ const brewSelectWithOwner = `SELECT r.*, b.name AS bean_name, b.origin AS bean_o
 
 router.get('/health', getHealth);
 router.get('/methods', getMethods);
-router.post('/auth/login', rateLimit({
+const authRateLimit = rateLimit({
   windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false,
-  message: { success: false, message: 'Terlalu banyak percobaan masuk, coba lagi nanti', errors: [] }
-}), login);
+  message: { success: false, message: 'Terlalu banyak percobaan autentikasi, coba lagi nanti', errors: [] }
+});
+router.post('/auth/login', authRateLimit, login);
+router.post('/auth/register', authRateLimit, register);
 router.use(requireAuth);
 router.get('/auth/me', (req, res) => {
   res.set('Cache-Control', 'no-store');

@@ -1387,33 +1387,48 @@ function NotFound() {
 
 function LoginPage({onLogin}) {
   const navigate=useNavigate();
+  const [mode,setMode]=useState('login');
   const [loginId,setLoginId]=useState('');
   const [password,setPassword]=useState('');
+  const [confirmPassword,setConfirmPassword]=useState('');
   const [error,setError]=useState('');
   const [pending,setPending]=useState(false);
+  const isSignup=mode==='signup';
   const submit=async event=>{
     event.preventDefault();
     setError('');
+    if(isSignup&&password!==confirmPassword) {
+      setError('Konfirmasi password belum sama');
+      return;
+    }
     setPending(true);
     try {
-      const result=await api('/auth/login',{method:'POST',body:jsonBody({loginId,password})});
+      const result=await api(`/auth/${isSignup?'register':'login'}`,{method:'POST',body:jsonBody({loginId,password})});
       localStorage.setItem('seduhlog-auth-token',result.data.token);
       onLogin(result.data.user);
       navigate('/',{replace:true});
     } catch (requestError) {
-      setError(requestError.message);
+      setError(requestError.status===400?requestError.errors?.[0]?.message||requestError.message:requestError.message);
     } finally {
       setPending(false);
     }
   };
-  return <main className="login-page"><div className="login-mark"><Coffee size={26}/></div><div className="eyebrow">JURNAL SEDUH PERSONAL</div><h1>Selamat datang di SeduhLog.</h1><p>Masuk untuk membuka jurnal dan koleksi biji kopi milikmu.</p>
+  const switchMode=()=>{
+    setMode(isSignup?'login':'signup');
+    setPassword('');
+    setConfirmPassword('');
+    setError('');
+  };
+  return <main className="login-page"><div className="login-mark"><Coffee size={26}/></div><div className="eyebrow">JURNAL SEDUH PERSONAL</div><h1>{isSignup?'Buat akun SeduhLog.':'Selamat datang di SeduhLog.'}</h1><p>{isSignup?'Daftar dengan ID unik untuk mulai membuat jurnal seduhmu.':'Masuk untuk membuka jurnal dan koleksi biji kopi milikmu.'}</p>
     <form className="login-form card" onSubmit={submit}>
-      <div className="field"><label htmlFor="login-id">ID pengguna</label><input id="login-id" autoComplete="username" required maxLength={40} value={loginId} onChange={event=>setLoginId(event.target.value)} placeholder="Masukkan ID"/></div>
-      <div className="field"><label htmlFor="login-password">Password</label><input id="login-password" type="password" autoComplete="current-password" required value={password} onChange={event=>setPassword(event.target.value)} placeholder="Masukkan password"/></div>
+      <div className="field"><label htmlFor="login-id">ID pengguna</label><input id="login-id" autoComplete="username" required minLength={3} maxLength={40} pattern="[A-Za-z0-9_-]{3,40}" title="Gunakan 3–40 huruf, angka, garis bawah, atau tanda hubung" value={loginId} onChange={event=>setLoginId(event.target.value)} placeholder="Masukkan ID"/></div>
+      <div className="field"><label htmlFor="login-password">Password</label><input id="login-password" type="password" autoComplete={isSignup?'new-password':'current-password'} required minLength={isSignup?8:1} maxLength={200} value={password} onChange={event=>setPassword(event.target.value)} placeholder={isSignup?'Minimal 8 karakter':'Masukkan password'}/></div>
+      {isSignup&&<div className="field"><label htmlFor="login-confirm-password">Ulangi password</label><input id="login-confirm-password" type="password" autoComplete="new-password" required minLength={8} maxLength={200} value={confirmPassword} onChange={event=>setConfirmPassword(event.target.value)} placeholder="Ulangi password"/></div>}
       {error&&<p className="login-error" role="alert">{error}</p>}
-      <button className="button button-primary full-button" disabled={pending}>{pending?'Memeriksa akun...':'Masuk'}<ArrowRight size={17}/></button>
+      <button className="button button-primary full-button" disabled={pending}>{pending?(isSignup?'Membuat akun...':'Memeriksa akun...'):(isSignup?'Daftar':'Masuk')}<ArrowRight size={17}/></button>
+      <button type="button" className="login-mode-switch" onClick={switchMode}>{isSignup?'Sudah punya akun? Masuk':'Belum punya akun? Daftar'}</button>
     </form>
-    <small className="login-footnote">Data jurnal pribadi hanya dapat diakses oleh pemilik akun.</small>
+    <small className="login-footnote">{isSignup?'Akun baru mendapat peran Pengguna. Data jurnal terpisah untuk setiap akun.':'Data jurnal pribadi hanya dapat diakses oleh pemilik akun.'}</small>
   </main>;
 }
 

@@ -1,4 +1,4 @@
-import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
 import { getPool } from '../db/pool.js';
 
 const SESSION_DAYS = 30;
@@ -19,6 +19,18 @@ export function verifyPassword(password, storedHash) {
 
 const hashToken = token => createHash('sha256').update(token).digest('hex');
 
+async function createSession(userId) {
+  const token = randomBytes(32).toString('base64url');
+  const expiresAt = new Date(Date.now() + SESSION_DAYS * 86400000);
+  await getPool().query(
+    'INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, $3)',
+    [hashToken(token), userId, expiresAt]
+  );
+  return token;
+}
+
+const authUser = account => ({ id: account.id, loginId: account.login_id, role: account.role });
+
 export async function login(req, res, next) {
   try {
     const loginId = typeof req.body?.loginId === 'string' ? req.body.loginId.trim().toLowerCase() : '';
@@ -36,17 +48,64 @@ export async function login(req, res, next) {
       return res.status(401).json({ success: false, message: 'ID atau password tidak sesuai', errors: [] });
     }
 
-    const token = randomBytes(32).toString('base64url');
-    const expiresAt = new Date(Date.now() + SESSION_DAYS * 86400000);
-    await getPool().query(
-      'INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, $3)',
-      [hashToken(token), account.id, expiresAt]
-    );
+    const token = await createSession(account.id);
     res.set('Cache-Control', 'no-store');
     res.json({
       success: true,
-      data: { token, user: { id: account.id, loginId: account.login_id, role: account.role } },
+      data: { token, user: authUser(account) },
       message: 'Berhasil masuk'
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function register(req, res, next) {
+  try {
+    const loginId = typeof req.body?.loginId === 'string' ? req.body.loginId.trim().toLowerCase() : '';
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+    const errors = [];
+    if (!/^[a-z0-9_-]{3,40}$/.test(loginId)) {
+      errors.push({ field: 'loginId', message: 'ID harus 3–40 karakter: huruf, angka, garis bawah, atau tanda hubung' });
+    }
+    if (password.length < 8 || password.length > 200) {
+      errors.push({ field: 'password', message: 'Password harus 8–200 karakter' });
+    }
+    if (errors.length) {
+      return res.status(400).json({ success: false, message: 'Data pendaftaran belum valid', errors });
+    }
+    if (loginId === 'admin') {
+      return res.status(409).json({
+        success: false, message: 'ID tersebut tidak tersedia', errors: [{ field: 'loginId', message: 'Pilih ID yang lain' }]
+      });
+    }
+
+    const duplicateResponse = () => res.status(409).json({
+      success: false, message: 'ID tersebut sudah digunakan', errors: [{ field: 'loginId', message: 'Pilih ID yang lain' }]
+    });
+    const existing = await getPool().query('SELECT id FROM users WHERE login_id = $1', [loginId]);
+    if (existing.rows[0]) return duplicateResponse();
+
+    let rows;
+    try {
+      ({ rows } = await getPool().query(
+        `INSERT INTO users (id, login_id, password_hash, role)
+         VALUES ($1, $2, $3, 'user')
+         RETURNING id, login_id, role`,
+        [randomUUID(), loginId, hashPassword(password)]
+      ));
+    } catch (error) {
+      if (error.code === '23505') return duplicateResponse();
+      throw error;
+    }
+    const account = rows[0];
+
+    const token = await createSession(account.id);
+    res.set('Cache-Control', 'no-store');
+    res.status(201).json({
+      success: true,
+      data: { token, user: authUser(account) },
+      message: 'Akun berhasil dibuat'
     });
   } catch (error) {
     next(error);
