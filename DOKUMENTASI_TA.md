@@ -219,7 +219,7 @@ Selain `GET /api/health`, `GET /api/methods`, dan `POST /api/auth/login`, endpoi
 
 ## 8. PWA, Responsivitas, dan Aksesibilitas
 
-- **PWA & Offline Capability**: Dilengkapi Web App Manifest (`manifest.webmanifest`) dengan ikon resolusi tinggi (192px & 512px bertipe *maskable* dan *any*). Service worker Workbox melakukan *precaching* aset statis sehingga aplikasi tetap dapat dibuka dan fungsi offline (seperti timer & kalkulator) tetap dapat digunakan tanpa internet.
+- **PWA & Offline Capability**: Dilengkapi Web App Manifest (`manifest.webmanifest`) dengan ikon resolusi tinggi (192px & 512px bertipe *maskable* dan *any*). Service worker Workbox melakukan *precaching* aset statis sehingga aplikasi tetap dapat dibuka dan fungsi offline (seperti timer & kalkulator) tetap dapat digunakan tanpa internet. Banner update global muncul ketika versi baru tersedia, termasuk pada layar login; pengguna mengetuknya untuk menerapkan pembaruan.
 - **Responsivitas Layar**: Menggunakan tata letak adaptif CSS Grid dan Flexbox. Tampilan dioptimalkan khusus untuk layar ponsel dengan area aman (*safe-area-inset*), serta menyesuaikan lebar kontainer hingga layar tablet dan desktop.
 - **Liquid Glass**: Transparansi, blur latar, saturasi, tepian reflektif, dan highlight inset diterapkan pada komponen yang sesuai. Sistem menyediakan nilai terpisah untuk tema terang/gelap serta perlakuan tombol dan field yang mempertahankan keterbacaan.
 - **Aksesibilitas (a11y)**: Memenuhi standar WCAG dengan rasio kontras warna yang nyaman dibaca, penanda semantik ARIA (`role="dialog"`, `aria-label`, `aria-live="polite"`), penjebak fokus keyboard (*focus trapping*), serta kepatuhan pada aturan sistem `prefers-reduced-motion: reduce`.

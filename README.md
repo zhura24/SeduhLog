@@ -14,7 +14,7 @@ SeduhLog adalah aplikasi jurnal seduh kopi untuk menyimpan resep, profil Biji Ko
 - Pesan validasi ditampilkan pada kolom terkait dan dirangkum agar pengguna tahu bagian yang perlu diperbaiki.
 - Timer resep seduh dengan langkah, rasio, suhu, progress, bunyi, getar, dan dukungan Wake Lock bila tersedia.
 - Ilustrasi animasi pada timer yang berubah mengikuti metode seduh dan langkah aktif, termasuk efek menuang, blooming, pengepresan, dan ekstraksi.
-- Kalkulator rasio kopi/air, tema terang/gelap/sistem, status online/offline, dan dukungan instalasi PWA.
+- Kalkulator rasio kopi/air, tema terang/gelap/sistem, status online/offline, dan dukungan instalasi PWA. Jika versi baru tersedia, banner pembaruan muncul di seluruh layar (termasuk login); tekan banner untuk memuat ulang aplikasi.
 - Tab Profil berisi identitas pengembang; informasi aplikasi dan pengaturan tersedia sebagai halaman terpisah dari Profil.
 - API REST Express + Supabase PostgreSQL, validasi Zod, sesi login server-side, dan skrip data contoh.
 

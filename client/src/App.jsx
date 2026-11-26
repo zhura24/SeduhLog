@@ -319,7 +319,6 @@ function useOnline() {
 function AppLayout({ toast, setToast, theme, setTheme, user, onLogout }) {
   const location = useLocation();
   const online = useOnline();
-  const { needRefresh, updateServiceWorker } = useRegisterSW();
   const [installPrompt, setInstallPrompt] = useState(null);
   const [iosInstall, setIosInstall] = useState(false);
   const [installBanner, setInstallBanner] = useState(!localStorage.getItem('seduhlog-install-dismissed'));
@@ -350,7 +349,6 @@ function AppLayout({ toast, setToast, theme, setTheme, user, onLogout }) {
   return <div className={`app-shell ${showInstallBanner ? 'has-install-banner' : ''}`}>
     <LiquidGlassFilter id="lg-nav"/>
     {!online && <div className="network-banner"><WifiOff size={15} /> Mode offline · Timer dan kalkulator tetap tersedia</div>}
-    {needRefresh[0] && <button className="update-banner" onClick={() => updateServiceWorker(true)}>Versi baru tersedia, Muat ulang <ArrowRight size={16} /></button>}
     <div className="page-frame"><Outlet context={context} /></div>
     {!isForm && <BottomNav />}
     {!isForm && <QuickAddFab />}
@@ -1507,6 +1505,7 @@ function RouterApp({toast,setToast,theme,setTheme}) {
 }
 
 export default function App() {
+  const { needRefresh, updateServiceWorker } = useRegisterSW({ immediate: true });
   const [toast,setToast]=useState({message:'',type:'success'});
   const [theme,setTheme]=useState(()=>localStorage.getItem('seduhlog-theme')||'system');
   const [showSplash,setShowSplash]=useState(true);
@@ -1525,6 +1524,7 @@ export default function App() {
   },[theme]);
   useEffect(()=>{if(!toast.message)return undefined;const timeout=setTimeout(()=>setToast({message:'',type:'success'}),3500);return()=>clearTimeout(timeout);},[toast]);
   return <>
+    {needRefresh[0]&&<button className="update-banner update-banner-global" onClick={()=>updateServiceWorker(true)}>Versi baru tersedia, ketuk untuk memperbarui <ArrowRight size={16}/></button>}
     <div inert={showSplash ? '' : undefined} aria-hidden={showSplash ? 'true' : undefined}>
       <RouterApp toast={toast} setToast={setToast} theme={theme} setTheme={setTheme}/>
     </div>
