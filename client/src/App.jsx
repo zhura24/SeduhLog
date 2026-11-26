@@ -609,7 +609,7 @@ function AppHome() {
         <p>Racik pelan-pelan. Simpan resep, rasa, dan cerita di balik cangkir favoritmu.</p>
         <Link to="/timer" className="hero-start"><span><TimerIcon size={18}/></span> Mulai seduh <ArrowRight size={17}/></Link>
         <div className="hero-footnote"><span>CATAT · RACIK · RASAKAN</span><span>01 — 08</span></div>
-        <Link to="/community" className="home-community-link"><Globe size={15}/> Jelajahi seduhan publik <ArrowRight size={14}/></Link>
+        <Link to="/brews/public" className="home-community-link"><Globe size={15}/> Jelajahi seduhan publik <ArrowRight size={14}/></Link>
       </div>
       <figure className="home-hero-photo">
         <img src="/images/ritual-seduh.png" alt="Seduhan kopi filter di atas meja, ditemani buku catatan rasa" />
@@ -692,10 +692,18 @@ function CommunityPage() {
   });
   const items=query.data?.pages.flatMap(page=>page.data)||[];
   return <main><PageHeader title="Seduhan publik" eyebrow="JELAJAHI RACIKAN KOMUNITAS" action={<Globe size={20}/>}/>
+    <BrewSectionTabs/>
     <p className="community-intro">Lihat resep dan catatan rasa yang dibagikan pengguna SeduhLog. Hanya seduhan yang pemiliknya tandai publik yang muncul di sini.</p>
     <DataState query={query} empty="Belum ada seduhan publik. Bagikan seduhan pertamamu dari jurnal.">{items.length?<div className="stack">{items.map(item=><BrewCard key={item.id} brew={item}/>)}</div>:null}</DataState>
     {query.hasNextPage&&<button className="button button-outline load-more" disabled={query.isFetchingNextPage} onClick={()=>query.fetchNextPage()}>{query.isFetchingNextPage?'Memuat...':'Muat lebih banyak'}<ArrowDown size={16}/></button>}
   </main>;
+}
+
+function BrewSectionTabs() {
+  return <nav className="segmented brew-section-tabs" aria-label="Jenis seduhan">
+    <NavLink to="/brews" end className={({isActive})=>isActive?'active':''}><BookOpen size={16}/> Jurnal saya</NavLink>
+    <NavLink to="/brews/public" className={({isActive})=>isActive?'active':''}><Globe size={16}/> Seduhan publik</NavLink>
+  </nav>;
 }
 
 function BrewList() {
@@ -710,6 +718,7 @@ function BrewList() {
   });
   const items = query.data?.pages.flatMap(page => page.data) || [];
   return <main><PageHeader title="Jurnal seduhan" eyebrow="RACIKAN & RASA"/>
+    <BrewSectionTabs/>
     <label className="search-box"><Search size={18}/><input aria-label="Cari seduhan" placeholder="Cari catatan atau rasa..." value={search} onChange={event => setSearch(event.target.value)}/>{search && <button aria-label="Hapus pencarian" onClick={() => setSearch('')}><X size={16}/></button>}</label>
     <div className="filter-row">{methods.map(item => <Chip key={item.method} selected={method === item.method} onClick={() => setMethod(method === item.method ? '' : item.method)}>{item.label}</Chip>)}</div>
     <div className="list-tools"><button className={`favorite-filter ${favorite ? 'selected' : ''}`} onClick={() => setFavorite(!favorite)}><Heart size={16} fill={favorite ? 'currentColor' : 'none'}/> Favorit</button><select aria-label="Urutkan seduhan" value={sort} onChange={event => setSort(event.target.value)}><option value="newest">Terbaru</option><option value="oldest">Terlama</option><option value="rating">Rating tertinggi</option></select></div>
@@ -813,7 +822,7 @@ function BrewDetail() {
   const { toast, user } = useOutletContext();
   const [confirm, setConfirm] = useState(false);
   const query = useQuery({ queryKey: [...queryKeys.brews, id], queryFn: () => fetchData(`/brews/${id}`) });
-  const remove = useMutation({ mutationFn: () => api(user.role==='admin'&&brew?.isPublic?`/admin/brews/${id}`:`/brews/${id}`, {method:'DELETE'}), onSuccess: () => { queryClient.invalidateQueries({queryKey:queryKeys.brews}); queryClient.invalidateQueries({queryKey:['community']}); queryClient.invalidateQueries({queryKey:['admin']}); queryClient.invalidateQueries({queryKey:queryKeys.beans}); queryClient.invalidateQueries({queryKey:queryKeys.stats}); queryClient.invalidateQueries({queryKey:queryKeys.archive}); toast('Seduhan dipindahkan ke Arsip'); navigate(user.role==='admin'?'/admin':brew?.ownerLoginId&&brew.ownerLoginId!==user.loginId?'/community':'/brews'); }, onError: error => toast(error.message,'error') });
+  const remove = useMutation({ mutationFn: () => api(user.role==='admin'&&brew?.isPublic?`/admin/brews/${id}`:`/brews/${id}`, {method:'DELETE'}), onSuccess: () => { queryClient.invalidateQueries({queryKey:queryKeys.brews}); queryClient.invalidateQueries({queryKey:['community']}); queryClient.invalidateQueries({queryKey:['admin']}); queryClient.invalidateQueries({queryKey:queryKeys.beans}); queryClient.invalidateQueries({queryKey:queryKeys.stats}); queryClient.invalidateQueries({queryKey:queryKeys.archive}); toast('Seduhan dipindahkan ke Arsip'); navigate(user.role==='admin'?'/admin':brew?.ownerLoginId&&brew.ownerLoginId!==user.loginId?'/brews/public':'/brews'); }, onError: error => toast(error.message,'error') });
   const visibility = useMutation({
     mutationFn: isPublic => api(`/admin/brews/${id}/visibility`, {method:'PATCH', body:jsonBody({isPublic})}),
     onSuccess: () => { queryClient.invalidateQueries({queryKey:[...queryKeys.brews,id]}); queryClient.invalidateQueries({queryKey:['admin']}); queryClient.invalidateQueries({queryKey:['community']}); queryClient.invalidateQueries({queryKey:queryKeys.brews}); toast('Visibilitas seduhan diperbarui'); },
@@ -1309,7 +1318,6 @@ function ProfilePage() {
   const updatePassword=(field,value)=>setPasswords(current=>({...current,[field]:value}));
   return <main><PageHeader title="Profil" eyebrow="AKUN SEDUHLOG"/>
     <Card className="account-card"><div className="shortcut-icon"><RoleIcon size={20}/></div><div><div className="eyebrow">AKUN AKTIF</div><b>@{user.loginId}</b><small>Peran: {user.role==='admin'?'Admin':'Pengguna'}</small></div><button className="button button-small button-outline" onClick={onLogout}><LogOut size={15}/> Keluar</button></Card>
-    <Link className="profile-shortcut card" to="/community"><span className="shortcut-icon"><Globe size={19}/></span><span><b>Seduhan publik</b><small>Jelajahi resep yang dibagikan pengguna</small></span><ChevronRight size={18}/></Link>
     {user.role==='admin'&&<Link className="profile-shortcut card" to="/admin"><span className="shortcut-icon"><ShieldCheck size={19}/></span><span><b>Panel admin</b><small>Pantau akun dan kelola seduhan publik</small></span><ChevronRight size={18}/></Link>}
     <Card className="account-password-card"><div className="eyebrow">KEAMANAN AKUN</div><h2>Ganti password</h2><p>Masukkan password saat ini dan pilih password baru minimal 8 karakter. Sesi di perangkat lain akan dikeluarkan.</p>
       <form className="account-password-form" onSubmit={submitPassword}>
@@ -1497,7 +1505,7 @@ function RouterApp({toast,setToast,theme,setTheme}) {
   return <BrowserRouter><Routes>
     <Route path="/login" element={user?<Navigate to="/" replace/>:<LoginPage onLogin={setUser}/>}/>
     <Route element={user?<AppLayout toast={toast} setToast={setToast} theme={theme} setTheme={setTheme} user={user} onLogout={logout}/>:<Navigate to="/login" replace/>}>
-      <Route path="/" element={<AppHome/>}/><Route path="/brews" element={<BrewList/>}/><Route path="/beans" element={<BeanList/>}/><Route path="/community" element={<CommunityPage/>}/><Route path="/admin" element={user?.role==='admin'?<AdminPage/>:<Navigate to="/" replace/>}/>
+      <Route path="/" element={<AppHome/>}/><Route path="/brews" element={<BrewList/>}/><Route path="/brews/public" element={<CommunityPage/>}/><Route path="/community" element={<Navigate to="/brews/public" replace/>}/><Route path="/beans" element={<BeanList/>}/><Route path="/admin" element={user?.role==='admin'?<AdminPage/>:<Navigate to="/" replace/>}/>
       <Route path="/archive" element={<ArchivePage/>}/><Route path="/timer" element={<TimerPage/>}/><Route path="/profile" element={<ProfilePage/>}/><Route path="/about" element={<AboutPage/>}/><Route path="/settings" element={<SettingsPage/>}/><Route path="/brews/new" element={<BrewForm/>}/><Route path="/brews/:id/edit" element={<BrewForm/>}/><Route path="/brews/:id" element={<BrewDetail/>}/><Route path="/beans/new" element={<BeanForm/>}/><Route path="/beans/:id/edit" element={<BeanForm/>}/><Route path="/beans/:id" element={<BeanDetail/>}/><Route path="*" element={<NotFound/>}/>
     </Route>
   </Routes></BrowserRouter>;
