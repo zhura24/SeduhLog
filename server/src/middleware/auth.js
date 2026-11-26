@@ -112,6 +112,69 @@ export async function register(req, res, next) {
   }
 }
 
+export async function changePassword(req, res, next) {
+  try {
+    const currentPassword = typeof req.body?.currentPassword === 'string' ? req.body.currentPassword : '';
+    const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
+    const errors = [];
+    if (currentPassword.length < 1 || currentPassword.length > 200) {
+      errors.push({ field: 'currentPassword', message: 'Masukkan password saat ini' });
+    }
+    if (newPassword.length < 8 || newPassword.length > 200) {
+      errors.push({ field: 'newPassword', message: 'Password baru harus 8–200 karakter' });
+    }
+    if (errors.length) {
+      return res.status(400).json({ success: false, message: 'Data password belum valid', errors });
+    }
+
+    const token = req.get('authorization')?.match(/^Bearer ([A-Za-z0-9_-]{40,60})$/)?.[1];
+    if (!token) {
+      return res.status(401).json({ success: false, message: 'Silakan masuk kembali untuk mengganti password', errors: [] });
+    }
+
+    const client = await getPool().connect();
+    try {
+      let transactionOpen = false;
+      try {
+        await client.query('BEGIN');
+        transactionOpen = true;
+        const { rows } = await client.query('SELECT password_hash FROM users WHERE id = $1 FOR UPDATE', [req.user.id]);
+        const storedHash = rows[0]?.password_hash;
+        if (!storedHash || !verifyPassword(currentPassword, storedHash)) {
+          await client.query('ROLLBACK');
+          transactionOpen = false;
+          return res.status(401).json({ success: false, message: 'Password saat ini tidak sesuai', errors: [] });
+        }
+        if (verifyPassword(newPassword, storedHash)) {
+          await client.query('ROLLBACK');
+          transactionOpen = false;
+          return res.status(400).json({
+            success: false, message: 'Password baru harus berbeda', errors: [{ field: 'newPassword', message: 'Gunakan password yang berbeda' }]
+          });
+        }
+
+        await client.query('UPDATE users SET password_hash = $1 WHERE id = $2', [hashPassword(newPassword), req.user.id]);
+        await client.query(
+          'DELETE FROM sessions WHERE user_id = $1 AND token_hash <> $2',
+          [req.user.id, hashToken(token)]
+        );
+        await client.query('COMMIT');
+        transactionOpen = false;
+      } catch (error) {
+        if (transactionOpen) await client.query('ROLLBACK');
+        throw error;
+      }
+    } finally {
+      client.release();
+    }
+
+    res.set('Cache-Control', 'no-store');
+    res.json({ success: true, data: null, message: 'Password berhasil diubah. Sesi di perangkat lain telah dikeluarkan.' });
+  } catch (error) {
+    next(error);
+  }
+}
+
 export async function requireAuth(req, res, next) {
   try {
     const token = req.get('authorization')?.match(/^Bearer ([A-Za-z0-9_-]{40,60})$/)?.[1];

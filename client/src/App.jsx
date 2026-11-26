@@ -1285,12 +1285,44 @@ function BrewScene({method,stepIndex,running,finished,title,caption}) {
 }
 
 function ProfilePage() {
-  const {user,onLogout}=useOutletContext();
+  const {user,onLogout,toast}=useOutletContext();
   const RoleIcon=user.role==='admin'?ShieldCheck:Coffee;
+  const [passwords,setPasswords]=useState({currentPassword:'',newPassword:'',confirmPassword:''});
+  const [passwordError,setPasswordError]=useState('');
+  const passwordChange=useMutation({
+    mutationFn:()=>api('/auth/password',{method:'PATCH',body:jsonBody({
+      currentPassword:passwords.currentPassword,newPassword:passwords.newPassword
+    })}),
+    onSuccess:result=>{
+      setPasswords({currentPassword:'',newPassword:'',confirmPassword:''});
+      setPasswordError('');
+      toast(result.message);
+    },
+    onError:error=>setPasswordError(error.status===400?error.errors?.[0]?.message||error.message:error.message)
+  });
+  const submitPassword=event=>{
+    event.preventDefault();
+    setPasswordError('');
+    if(passwords.newPassword!==passwords.confirmPassword) {
+      setPasswordError('Konfirmasi password baru belum sama');
+      return;
+    }
+    passwordChange.mutate();
+  };
+  const updatePassword=(field,value)=>setPasswords(current=>({...current,[field]:value}));
   return <main><PageHeader title="Profil" eyebrow="AKUN SEDUHLOG"/>
     <Card className="account-card"><div className="shortcut-icon"><RoleIcon size={20}/></div><div><div className="eyebrow">AKUN AKTIF</div><b>@{user.loginId}</b><small>Peran: {user.role==='admin'?'Admin':'Pengguna'}</small></div><button className="button button-small button-outline" onClick={onLogout}><LogOut size={15}/> Keluar</button></Card>
     <Link className="profile-shortcut card" to="/community"><span className="shortcut-icon"><Globe size={19}/></span><span><b>Seduhan publik</b><small>Jelajahi resep yang dibagikan pengguna</small></span><ChevronRight size={18}/></Link>
     {user.role==='admin'&&<Link className="profile-shortcut card" to="/admin"><span className="shortcut-icon"><ShieldCheck size={19}/></span><span><b>Panel admin</b><small>Pantau akun dan kelola seduhan publik</small></span><ChevronRight size={18}/></Link>}
+    <Card className="account-password-card"><div className="eyebrow">KEAMANAN AKUN</div><h2>Ganti password</h2><p>Masukkan password saat ini dan pilih password baru minimal 8 karakter. Sesi di perangkat lain akan dikeluarkan.</p>
+      <form className="account-password-form" onSubmit={submitPassword}>
+        <div className="field"><label htmlFor="current-account-password">Password saat ini</label><input id="current-account-password" type="password" autoComplete="current-password" required maxLength={200} value={passwords.currentPassword} onChange={event=>updatePassword('currentPassword',event.target.value)}/></div>
+        <div className="field"><label htmlFor="new-account-password">Password baru</label><input id="new-account-password" type="password" autoComplete="new-password" required minLength={8} maxLength={200} value={passwords.newPassword} onChange={event=>updatePassword('newPassword',event.target.value)}/></div>
+        <div className="field"><label htmlFor="confirm-account-password">Ulangi password baru</label><input id="confirm-account-password" type="password" autoComplete="new-password" required minLength={8} maxLength={200} value={passwords.confirmPassword} onChange={event=>updatePassword('confirmPassword',event.target.value)}/></div>
+        {passwordError&&<p className="login-error" role="alert">{passwordError}</p>}
+        <button className="button button-primary full-button" disabled={passwordChange.isPending}>{passwordChange.isPending?'Menyimpan...':'Perbarui password'}<ArrowRight size={17}/></button>
+      </form>
+    </Card>
     <PageHeader title="Profil pengembang" eyebrow="TENTANG PEMBUAT"/>
     <Card className="profile-card"><div className="profile-avatar">FS</div><div className="eyebrow">PENGEMBANG</div><h2>{profile.name}</h2><p>{profile.program}<br/>{profile.university}</p><div className="profile-identity"><span>NIM</span><b>{profile.nim}</b></div><a className="profile-link" href={`https://github.com/${profile.github}`} target="_blank" rel="noreferrer">@{profile.github} <ArrowRight size={15}/></a></Card>
     <Link className="profile-shortcut card" to="/archive"><span className="shortcut-icon"><ArchiveIcon size={19}/></span><span><b>Arsip</b><small>Pulihkan atau hapus data secara permanen</small></span><ChevronRight size={18}/></Link>

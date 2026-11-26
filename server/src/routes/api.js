@@ -3,7 +3,7 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { getPool } from '../db/pool.js';
 import { asyncHandler, badRequest, response } from '../middleware/errors.js';
-import { login, logout, register, requireAdmin, requireAuth } from '../middleware/auth.js';
+import { changePassword, login, logout, register, requireAdmin, requireAuth } from '../middleware/auth.js';
 import { getHealth, getMethods } from '../controllers/meta.js';
 import { beanSchema, brewSchema } from '../validators/api.js';
 
@@ -105,6 +105,10 @@ const authRateLimit = rateLimit({
 router.post('/auth/login', authRateLimit, login);
 router.post('/auth/register', authRateLimit, register);
 router.use(requireAuth);
+router.patch('/auth/password', rateLimit({
+  windowMs: 15 * 60 * 1000, limit: 5, standardHeaders: true, legacyHeaders: false,
+  message: { success: false, message: 'Terlalu banyak percobaan ganti password, coba lagi nanti', errors: [] }
+}), changePassword);
 router.get('/auth/me', (req, res) => {
   res.set('Cache-Control', 'no-store');
   response(res, req.user);

@@ -5,7 +5,7 @@ import supertest from 'supertest';
 import app from '../src/app.js';
 import { closePool, getPool, initializeDatabase, setPoolForTests } from '../src/db/pool.js';
 import { seedDatabase } from '../src/seed.js';
-import { hashPassword } from '../src/middleware/auth.js';
+import { hashPassword, verifyPassword } from '../src/middleware/auth.js';
 
 let memoryPool;
 let authToken;
@@ -70,6 +70,32 @@ describe('SeduhLog API', () => {
     await supertest(app).post('/api/auth/register').send({ loginId, password }).expect(409);
     await supertest(app).post('/api/auth/register').send({ loginId: 'aa', password: 'short' }).expect(400);
     await supertest(app).post('/api/auth/register').send({ loginId: 'ADMIN', password }).expect(409);
+    await getPool().query('DELETE FROM users WHERE login_id = $1', [loginId]);
+  });
+  it('mengganti password setelah memverifikasi password lama dan mencabut sesi perangkat lain', async () => {
+    const loginId = `ganti_${randomUUID().replace(/-/g, '').slice(0, 8)}`;
+    const oldPassword = 'password-awal-123';
+    const newPassword = 'password-baru-456';
+    const registration = await supertest(app).post('/api/auth/register').send({ loginId, password: oldPassword }).expect(201);
+    const otherToken = (await supertest(app).post('/api/auth/login')
+      .send({ loginId, password: oldPassword }).expect(200)).body.data.token;
+    const currentToken = registration.body.data.token;
+
+    await supertest(app).patch('/api/auth/password').set('Authorization', `Bearer ${currentToken}`)
+      .send({ currentPassword: 'bukan-password-yang-benar', newPassword }).expect(401);
+    await supertest(app).patch('/api/auth/password').set('Authorization', `Bearer ${currentToken}`)
+      .send({ currentPassword: oldPassword, newPassword: 'pendek' }).expect(400);
+    await supertest(app).patch('/api/auth/password').set('Authorization', `Bearer ${currentToken}`)
+      .send({ currentPassword: oldPassword, newPassword: oldPassword }).expect(400);
+    const changed = await supertest(app).patch('/api/auth/password').set('Authorization', `Bearer ${currentToken}`)
+      .send({ currentPassword: oldPassword, newPassword }).expect(200);
+    expect(changed.body.message).toMatch(/berhasil diubah/i);
+    await supertest(app).get('/api/beans').set('Authorization', `Bearer ${currentToken}`).expect(200);
+    await supertest(app).get('/api/beans').set('Authorization', `Bearer ${otherToken}`).expect(401);
+
+    const account = await getPool().query('SELECT password_hash FROM users WHERE login_id = $1', [loginId]);
+    expect(verifyPassword(oldPassword, account.rows[0].password_hash)).toBe(false);
+    expect(verifyPassword(newPassword, account.rows[0].password_hash)).toBe(true);
     await getPool().query('DELETE FROM users WHERE login_id = $1', [loginId]);
   });
   it('mewajibkan login dan memisahkan data antar akun', async () => {

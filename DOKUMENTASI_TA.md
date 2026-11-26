@@ -95,6 +95,7 @@ Kalkulator rasio dan timer berjalan sepenuhnya di sisi klien (*client-side*), se
 
 - **Profil Pengembang**: Informasi pembuat aplikasi, program studi, universitas, identitas NIM, dan tautan repositori GitHub.
 - **Login dan akun**: Autentikasi ID/password dengan peran `user` dan `admin`. Pengguna dapat mendaftar dengan ID unik; endpoint pendaftaran selalu membuat peran `user`, sedangkan akun admin disediakan melalui seed. Password di-hash dengan scrypt; sesi bertoken acak disimpan sebagai hash dan berlaku 30 hari.
+- **Ganti password**: Pemilik akun mengonfirmasi password saat ini sebelum menetapkan password baru minimal 8 karakter. Sistem menyimpan hash scrypt baru dan mencabut sesi perangkat lain, sambil mempertahankan sesi yang sedang digunakan.
 - **Komunitas**: Halaman `/community` menampilkan hanya seduhan yang pemiliknya tandai publik kepada pengguna yang login.
 - **Panel admin**: Halaman `/admin` menampilkan ringkasan pengguna, koleksi biji kopi, dan seduhan lintas akun. Admin dapat mengatur visibilitas seduhan, mengedit atau mengarsipkan seduhan publik.
 - **Arsip**: Tempat mengelola data milik akun aktif yang dinonaktifkan sementara. Mengarsipkan Biji Kopi turut mengarsipkan seluruh seduhan aktif terkait, publik maupun pribadi. Mengarsipkan sebuah seduhan tidak mengarsipkan Biji Kopi. Pemulihan Biji Kopi memulihkan hanya seduhan yang ikut terarsip bersamanya; seduhan yang telah diarsipkan mandiri tetap berada di Arsip.
@@ -164,6 +165,7 @@ Seluruh endpoint API disajikan melalui rute berawalan `/api`:
 | `POST` | `/api/auth/register` | Membuat akun pengguna dan sesi; akun baru tidak dapat memilih peran admin |
 | `GET` | `/api/auth/me` | Mengambil identitas akun sesi aktif |
 | `POST` | `/api/auth/logout` | Mengakhiri sesi aktif |
+| `PATCH` | `/api/auth/password` | Mengganti password setelah memverifikasi password saat ini; mencabut sesi lain |
 | `GET` | `/api/beans` | Mengambil daftar biji kopi aktif (pencarian, filter, pagination) |
 | `POST` | `/api/beans` | Menambahkan data biji kopi baru (validasi Zod) |
 | `GET` | `/api/beans/:id` | Mengambil detail profil biji kopi beserta riwayat seduh |
