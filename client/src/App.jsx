@@ -350,7 +350,7 @@ function AppLayout({ toast, setToast, theme, setTheme, user, onLogout }) {
     <LiquidGlassFilter id="lg-nav"/>
     {!online && <div className="network-banner"><WifiOff size={15} /> Mode offline · Timer dan kalkulator tetap tersedia</div>}
     <div className="page-frame"><Outlet context={context} /></div>
-    {!isForm && <BottomNav />}
+    {!isForm && <BottomNav user={user} />}
     {!isForm && <QuickAddFab />}
     {showInstallBanner && <div className="install-banner"><span><Coffee size={18} /> Pasang SeduhLog di perangkatmu</span><button onClick={install}>Pasang</button><button aria-label="Tutup" onClick={dismissBanner}><X size={16}/></button></div>}
     {iosInstall && !isStandalone && <InstallSheet onClose={() => setIosInstall(false)} />}
@@ -380,8 +380,7 @@ function LiquidGlassFilter({ id = 'lg-filter-main' }) {
   );
 }
 
-function BottomNav() {
-  const { user } = useOutletContext();
+function BottomNav({ user }) {
   const tabs = [
     { to: '/', label: 'Beranda', icon: Home, end: true },
     { to: '/brews', label: 'Seduhan', icon: BookOpen },
@@ -1451,7 +1450,7 @@ function LoginPage({onLogin}) {
   };
   return <main className="login-page"><div className="login-mark"><Coffee size={26}/></div><div className="eyebrow">JURNAL SEDUH PERSONAL</div><h1>{isSignup?'Buat akun SeduhLog.':'Selamat datang di SeduhLog.'}</h1><p>{isSignup?'Daftar dengan ID unik untuk mulai membuat jurnal seduhmu.':'Masuk untuk membuka jurnal dan koleksi biji kopi milikmu.'}</p>
     <form className="login-form card" onSubmit={submit}>
-      <div className="field"><label htmlFor="login-id">ID pengguna</label><input id="login-id" autoComplete="username" required minLength={3} maxLength={40} pattern="[A-Za-z0-9_-]{3,40}" title="Gunakan 3–40 huruf, angka, garis bawah, atau tanda hubung" value={loginId} onChange={event=>setLoginId(event.target.value)} placeholder="Masukkan ID"/></div>
+      <div className="field"><label htmlFor="login-id">ID pengguna</label><input id="login-id" autoComplete="username" required minLength={3} maxLength={40} pattern="[A-Za-z0-9_\x2d]{3,40}" title="Gunakan 3–40 huruf, angka, garis bawah, atau tanda hubung" value={loginId} onChange={event=>setLoginId(event.target.value)} placeholder="Masukkan ID"/></div>
       <div className="field"><label htmlFor="login-password">Password</label><input id="login-password" type="password" autoComplete={isSignup?'new-password':'current-password'} required minLength={isSignup?8:1} maxLength={200} value={password} onChange={event=>setPassword(event.target.value)} placeholder={isSignup?'Minimal 8 karakter':'Masukkan password'}/></div>
       {isSignup&&<div className="field"><label htmlFor="login-confirm-password">Ulangi password</label><input id="login-confirm-password" type="password" autoComplete="new-password" required minLength={8} maxLength={200} value={confirmPassword} onChange={event=>setConfirmPassword(event.target.value)} placeholder="Ulangi password"/></div>}
       {error&&<p className="login-error" role="alert">{error}</p>}
