@@ -1,6 +1,22 @@
 export const schemaSql = `
+CREATE TABLE IF NOT EXISTS users (
+  id uuid PRIMARY KEY,
+  login_id varchar(40) NOT NULL UNIQUE,
+  password_hash text NOT NULL,
+  role text NOT NULL CHECK (role IN ('user', 'admin')),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+  token_hash text PRIMARY KEY,
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at timestamptz NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS beans (
   id uuid PRIMARY KEY,
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   name varchar(80) NOT NULL CHECK (char_length(name) >= 2),
   origin text NOT NULL,
   roaster text,
@@ -19,6 +35,7 @@ CREATE TABLE IF NOT EXISTS beans (
 
 CREATE TABLE IF NOT EXISTS brews (
   id uuid PRIMARY KEY,
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   bean_id uuid NOT NULL REFERENCES beans(id) ON DELETE RESTRICT,
   method text NOT NULL CHECK (method IN ('v60', 'french_press', 'aeropress', 'espresso', 'tubruk', 'moka_pot', 'cold_brew')),
   dose_grams numeric NOT NULL CHECK (dose_grams BETWEEN 5 AND 100),
@@ -29,6 +46,7 @@ CREATE TABLE IF NOT EXISTS brews (
   brew_time_seconds numeric CHECK (brew_time_seconds BETWEEN 0 AND 86400),
   tds_percent numeric CHECK (tds_percent BETWEEN 0 AND 20),
   rating integer NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  is_public boolean NOT NULL DEFAULT false,
   cupping jsonb NOT NULL DEFAULT '{}',
   taste_tags text[] NOT NULL DEFAULT '{}',
   notes varchar(1000),
@@ -43,7 +61,13 @@ CREATE TABLE IF NOT EXISTS brews (
 ALTER TABLE beans ADD COLUMN IF NOT EXISTS archived_at timestamptz;
 ALTER TABLE brews ADD COLUMN IF NOT EXISTS archived_at timestamptz;
 ALTER TABLE brews ADD COLUMN IF NOT EXISTS archived_with_bean boolean NOT NULL DEFAULT false;
+ALTER TABLE brews ADD COLUMN IF NOT EXISTS is_public boolean NOT NULL DEFAULT false;
+ALTER TABLE beans ADD COLUMN IF NOT EXISTS user_id uuid REFERENCES users(id) ON DELETE CASCADE;
+ALTER TABLE brews ADD COLUMN IF NOT EXISTS user_id uuid REFERENCES users(id) ON DELETE CASCADE;
 
+CREATE INDEX IF NOT EXISTS sessions_user_id_idx ON sessions (user_id);
+CREATE INDEX IF NOT EXISTS beans_user_id_idx ON beans (user_id);
+CREATE INDEX IF NOT EXISTS brews_user_id_idx ON brews (user_id);
 CREATE INDEX IF NOT EXISTS brews_bean_id_idx ON brews (bean_id);
 CREATE INDEX IF NOT EXISTS brews_brewed_at_idx ON brews (brewed_at DESC);
 CREATE INDEX IF NOT EXISTS beans_archived_at_idx ON beans (archived_at);

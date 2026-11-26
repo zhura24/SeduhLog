@@ -1763,6 +1763,52 @@ h2 { font-size: 21px; line-height: 1.14; }
     radial-gradient(ellipse at 50% 0%, rgba(179,210,119,.12), transparent 58%),
     linear-gradient(145deg, #17281d, #101d15) !important;
 }
+
+.login-page { width: min(100%, 430px); min-height: calc(100dvh - 80px); margin: 0 auto; padding: 8vh 0 36px; display: flex; flex-direction: column; justify-content: center; }
+.login-mark { width: 58px; height: 58px; margin-bottom: 20px; display: grid; place-items: center; border-radius: 18px; color: var(--primary); background: var(--surface-alt); }
+.login-page h1 { max-width: 380px; margin: 8px 0; font-family: 'Fraunces Variable',serif; font-size: clamp(30px,8vw,42px); line-height: 1.08; }
+.login-page > p { margin: 5px 0 22px; color: var(--muted); line-height: 1.6; }
+.login-form { padding: 18px; }
+.login-form .field { margin: 10px 0 15px; }
+.login-error { padding: 10px 12px; border-radius: 9px; color: var(--danger); background: color-mix(in srgb,var(--danger) 9%,transparent); font-size: 11px; }
+.login-footnote { margin-top: 16px; color: var(--muted); font-size: 10px; text-align: center; }
+.account-card { margin-bottom: 10px; padding: 13px; display: flex; align-items: center; gap: 11px; }
+.account-card > div:nth-child(2) { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.account-card b { font-size: 13px; }
+.account-card small { color: var(--muted); font-size: 10px; }
+.community-intro { margin: -12px 0 18px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.home-community-link { width: fit-content; margin-top: 12px; display: inline-flex; align-items: center; gap: 7px; color: var(--primary); font-size: 10px; font-weight: 700; }
+.brew-owner { display: block; margin-top: 5px; color: var(--muted); font-size: 10px; }
+.visibility-option { margin: 14px 0; padding: 13px; display: flex; align-items: center; gap: 11px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); cursor: pointer; }
+.visibility-option input { width: 18px; height: 18px; accent-color: var(--primary); }
+.visibility-option span { flex: 1; display: flex; flex-direction: column; gap: 5px; }
+.visibility-option b { font-size: 11px; }
+.visibility-option small { color: var(--muted); font-size: 10px; line-height: 1.5; }
+.visibility-option > svg { color: var(--primary); }
+.admin-visibility { margin-top: 18px; }
+.admin-stats { margin-bottom: 12px; }
+.admin-data-card { margin: 12px 0; padding: 15px; }
+.admin-section-heading { margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.admin-section-heading h2 { margin: 4px 0 0; font-size: 17px; }
+.admin-user-list,.admin-record-list { display: grid; gap: 8px; }
+.admin-user-row,.admin-record { min-width: 0; padding: 12px; border: 1px solid var(--border); border-radius: 11px; background: color-mix(in srgb,var(--surface-alt) 32%,var(--surface)); }
+.admin-user-row { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 12px; }
+.admin-user-row > div { display: flex; align-items: center; gap: 7px; }
+.admin-user-row > span { margin-left: auto; color: var(--text); font-size: 10px; }
+.admin-user-row > small { flex: 0 0 100%; color: var(--muted); font-size: 9px; }
+.admin-record-title { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.admin-record-title b { font-size: 12px; }
+.admin-record-main > p { margin: 5px 0; color: var(--muted); font-size: 10px; line-height: 1.5; }
+.admin-record-main > small { color: var(--muted); font-size: 9px; }
+.admin-record-main .admin-record-note { color: var(--text); }
+.admin-record-actions { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 7px; }
+.admin-record-actions .button { font-size: 10px; }
+.admin-pagination { margin-top: 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.admin-pagination span { color: var(--muted); font-size: 10px; }
+@media (min-width: 760px) {
+  .admin-user-row { padding: 14px; }
+  .admin-record { padding: 15px; }
+}
 :root[data-theme="dark"] .bean-detail-hero .bean-thumb:not(.bean-placeholder) {
   width: calc(100% + 44px);
   height: clamp(190px, 58vw, 290px);

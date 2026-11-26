@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { BrowserRouter, Link, NavLink, Navigate, Outlet, Route, Routes, useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRegisterSW } from 'virtual:pwa-register/react';
-import { Activity, Archive as ArchiveIcon, ArrowDown, ArrowLeft, ArrowRight, Bean as BeanIcon, BookOpen, Check, ChevronDown, ChevronRight, CircleHelp, Clock3, Coffee, Flame, Heart, Home, Info, Leaf, Minus, Moon, MoreHorizontal, Pause, Play, Plus, RotateCcw, Search, Settings, Share, SlidersHorizontal, Sparkles, Star, Sun, Timer as TimerIcon, Trash2, Upload, Wifi, WifiOff, X } from 'lucide-react';
+import { Activity, Archive as ArchiveIcon, ArrowDown, ArrowLeft, ArrowRight, Bean as BeanIcon, BookOpen, Check, ChevronDown, ChevronRight, CircleHelp, Clock3, Coffee, Flame, Globe, Heart, Home, Info, Leaf, LogOut, Minus, Moon, MoreHorizontal, Pause, Play, Plus, RotateCcw, Search, Settings, Share, ShieldCheck, SlidersHorizontal, Sparkles, Star, Sun, Timer as TimerIcon, Trash2, Upload, Wifi, WifiOff, X } from 'lucide-react';
 import { api, jsonBody, ApiError } from './lib/api.js';
 import { calculateRatio, grindLabel, methodLabel, methods } from './lib/methods.js';
 import { useBrewTimer } from './hooks/useBrewTimer.js';
@@ -316,7 +316,7 @@ function useOnline() {
   return online;
 }
 
-function AppLayout({ toast, setToast, theme, setTheme }) {
+function AppLayout({ toast, setToast, theme, setTheme, user, onLogout }) {
   const location = useLocation();
   const online = useOnline();
   const { needRefresh, updateServiceWorker } = useRegisterSW();
@@ -345,7 +345,7 @@ function AppLayout({ toast, setToast, theme, setTheme }) {
     notify('Gunakan menu browser untuk menambahkan SeduhLog ke layar utama.', 'error');
   };
   const dismissBanner = () => { localStorage.setItem('seduhlog-install-dismissed', '1'); setInstallBanner(false); };
-  const context = { toast: notify, install, installPrompt, isStandalone, isIos, online, theme, setTheme };
+  const context = { toast: notify, install, installPrompt, isStandalone, isIos, online, theme, setTheme, user, onLogout };
 
   return <div className={`app-shell ${showInstallBanner ? 'has-install-banner' : ''}`}>
     <LiquidGlassFilter id="lg-nav"/>
@@ -383,12 +383,14 @@ function LiquidGlassFilter({ id = 'lg-filter-main' }) {
 }
 
 function BottomNav() {
+  const { user } = useOutletContext();
   const tabs = [
     { to: '/', label: 'Beranda', icon: Home, end: true },
     { to: '/brews', label: 'Seduhan', icon: BookOpen },
     { to: '/beans', label: 'Biji Kopi', icon: BeanIcon },
     { to: '/timer', label: 'Timer', icon: TimerIcon },
-    { to: '/profile', label: 'Profil', icon: MoreHorizontal }
+    { to: '/profile', label: 'Profil', icon: MoreHorizontal },
+    ...(user?.role === 'admin' ? [{ to: '/admin', label: 'Admin', icon: ShieldCheck }] : [])
   ];
   return (
     <nav className="bottom-nav" aria-label="Navigasi utama">
@@ -610,6 +612,7 @@ function AppHome() {
         <p>Racik pelan-pelan. Simpan resep, rasa, dan cerita di balik cangkir favoritmu.</p>
         <Link to="/timer" className="hero-start"><span><TimerIcon size={18}/></span> Mulai seduh <ArrowRight size={17}/></Link>
         <div className="hero-footnote"><span>CATAT · RACIK · RASAKAN</span><span>01 — 08</span></div>
+        <Link to="/community" className="home-community-link"><Globe size={15}/> Jelajahi seduhan publik <ArrowRight size={14}/></Link>
       </div>
       <figure className="home-hero-photo">
         <img src="/images/ritual-seduh.png" alt="Seduhan kopi filter di atas meja, ditemani buku catatan rasa" />
@@ -661,7 +664,8 @@ function BarChart({ data }) {
 }
 function BrewCard({ brew, compact = false }) {
   const queryClient=useQueryClient();
-  const {toast}=useOutletContext();
+  const {toast,user}=useOutletContext();
+  const canFavorite=!brew.ownerLoginId||brew.ownerLoginId===user?.loginId;
   const favorite=useMutation({
     mutationFn:()=>api(`/brews/${brew.id}/favorite`,{method:'PATCH'}),
     onMutate:async()=>{
@@ -679,7 +683,22 @@ function BrewCard({ brew, compact = false }) {
     onSettled:()=>{queryClient.invalidateQueries({queryKey:queryKeys.brews});queryClient.invalidateQueries({queryKey:queryKeys.stats});}
   });
   return <Link to={`/brews/${brew.id}`} className={`brew-card card ${compact ? 'compact' : ''}`}>
-    <div className="brew-coffee-icon"><Coffee size={19}/></div><div className="brew-card-main"><div className="brew-card-title"><b>{brew.bean?.name || 'Biji kopi'}</b><button type="button" className={`heart-static ${brew.isFavorite?'is-favorite':''}`} aria-label={brew.isFavorite ? 'Hapus dari favorit' : 'Tambahkan ke favorit'} onClick={event=>{event.preventDefault();event.stopPropagation();favorite.mutate();}}>{brew.isFavorite?<Heart size={16} fill="currentColor"/>:<Heart size={16}/>}</button></div><div className="brew-card-meta"><Badge>{methodLabel(brew.method)}</Badge><span>1:{Number(brew.ratio || brew.waterGrams / brew.doseGrams).toFixed(1)}</span><span className="meta-dot">·</span><span>{shortDate(brew.brewedAt)}</span></div>{!compact && <div className="brew-card-foot"><Stars value={brew.rating}/>{brew.cuppingAverage && <span className="cupping-tag">Cupping {brew.cuppingAverage}</span>}</div>}</div><ChevronRight className="row-chevron" size={18}/></Link>;
+    <div className="brew-coffee-icon"><Coffee size={19}/></div><div className="brew-card-main"><div className="brew-card-title"><b>{brew.bean?.name || 'Biji kopi'}</b>{canFavorite&&<button type="button" className={`heart-static ${brew.isFavorite?'is-favorite':''}`} aria-label={brew.isFavorite ? 'Hapus dari favorit' : 'Tambahkan ke favorit'} onClick={event=>{event.preventDefault();event.stopPropagation();favorite.mutate();}}>{brew.isFavorite?<Heart size={16} fill="currentColor"/>:<Heart size={16}/>}</button>}</div><div className="brew-card-meta"><Badge>{methodLabel(brew.method)}</Badge>{brew.isPublic&&<Badge tone="warm">Publik</Badge>}<span>1:{Number(brew.ratio || brew.waterGrams / brew.doseGrams).toFixed(1)}</span><span className="meta-dot">·</span><span>{shortDate(brew.brewedAt)}</span></div>{brew.ownerLoginId&&<small className="brew-owner">oleh @{brew.ownerLoginId}</small>}{!compact && <div className="brew-card-foot"><Stars value={brew.rating}/>{brew.cuppingAverage && <span className="cupping-tag">Cupping {brew.cuppingAverage}</span>}</div>}</div><ChevronRight className="row-chevron" size={18}/></Link>;
+}
+
+function CommunityPage() {
+  const query=useInfiniteQuery({
+    queryKey:['community','brews'],
+    queryFn:({pageParam=1})=>api(`/community/brews?page=${pageParam}&limit=10`),
+    initialPageParam:1,
+    getNextPageParam:last=>last.meta.page<last.meta.totalPages?last.meta.page+1:undefined
+  });
+  const items=query.data?.pages.flatMap(page=>page.data)||[];
+  return <main><PageHeader title="Seduhan publik" eyebrow="JELAJAHI RACIKAN KOMUNITAS" action={<Globe size={20}/>}/>
+    <p className="community-intro">Lihat resep dan catatan rasa yang dibagikan pengguna SeduhLog. Hanya seduhan yang pemiliknya tandai publik yang muncul di sini.</p>
+    <DataState query={query} empty="Belum ada seduhan publik. Bagikan seduhan pertamamu dari jurnal.">{items.length?<div className="stack">{items.map(item=><BrewCard key={item.id} brew={item}/>)}</div>:null}</DataState>
+    {query.hasNextPage&&<button className="button button-outline load-more" disabled={query.isFetchingNextPage} onClick={()=>query.fetchNextPage()}>{query.isFetchingNextPage?'Memuat...':'Muat lebih banyak'}<ArrowDown size={16}/></button>}
+  </main>;
 }
 
 function BrewList() {
@@ -760,11 +779,11 @@ function ArchivePage() {
     id: item.id,
     title: type === 'beans' ? 'Hapus Biji Kopi permanen?' : 'Hapus Seduhan permanen?',
     description: type === 'beans'
-      ? `Biji Kopi “${item.name}” dan ${item.brewCount} Seduhan terkait akan dihapus permanen dari data bersama untuk semua pengguna. Tindakan ini tidak dapat dibatalkan.`
-      : `Seduhan “${item.bean?.name || 'tanpa nama'}” (${methodLabel(item.method)}) akan dihapus permanen dari data bersama untuk semua pengguna. Tindakan ini tidak dapat dibatalkan.`
+      ? `Biji Kopi “${item.name}” dan ${item.brewCount} Seduhan terkait akan dihapus permanen dari jurnalmu. Tindakan ini tidak dapat dibatalkan.`
+      : `Seduhan “${item.bean?.name || 'tanpa nama'}” (${methodLabel(item.method)}) akan dihapus permanen dari jurnalmu. Tindakan ini tidak dapat dibatalkan.`
   });
   return <main><PageHeader title="Arsip" back eyebrow="DATA YANG DISIMPAN"/>
-    <p className="archive-intro">Data saat ini digunakan bersama tanpa login. Pengarsipan atau penghapusan permanen akan memengaruhi semua pengguna. Pulihkan data kapan saja.</p>
+    <p className="archive-intro">Arsip ini hanya berisi data milik akunmu. Pulihkan data kapan saja.</p>
     <div className="segmented archive-tabs" role="tablist" aria-label="Jenis data arsip">
       <button role="tab" aria-selected={type === 'beans'} className={type === 'beans' ? 'active' : ''} onClick={() => setType('beans')}><BeanIcon size={16}/> Biji Kopi</button>
       <button role="tab" aria-selected={type === 'brews'} className={type === 'brews' ? 'active' : ''} onClick={() => setType('brews')}><BookOpen size={16}/> Seduhan</button>
@@ -794,10 +813,15 @@ function BrewDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { toast } = useOutletContext();
+  const { toast, user } = useOutletContext();
   const [confirm, setConfirm] = useState(false);
   const query = useQuery({ queryKey: [...queryKeys.brews, id], queryFn: () => fetchData(`/brews/${id}`) });
-  const remove = useMutation({ mutationFn: () => api(`/brews/${id}`, {method:'DELETE'}), onSuccess: () => { queryClient.invalidateQueries({queryKey:queryKeys.brews}); queryClient.invalidateQueries({queryKey:queryKeys.beans}); queryClient.invalidateQueries({queryKey:queryKeys.stats}); queryClient.invalidateQueries({queryKey:queryKeys.archive}); toast('Seduhan dipindahkan ke Arsip'); navigate('/brews'); }, onError: error => toast(error.message,'error') });
+  const remove = useMutation({ mutationFn: () => api(user.role==='admin'&&brew?.isPublic?`/admin/brews/${id}`:`/brews/${id}`, {method:'DELETE'}), onSuccess: () => { queryClient.invalidateQueries({queryKey:queryKeys.brews}); queryClient.invalidateQueries({queryKey:['community']}); queryClient.invalidateQueries({queryKey:['admin']}); queryClient.invalidateQueries({queryKey:queryKeys.beans}); queryClient.invalidateQueries({queryKey:queryKeys.stats}); queryClient.invalidateQueries({queryKey:queryKeys.archive}); toast('Seduhan dipindahkan ke Arsip'); navigate(user.role==='admin'?'/admin':brew?.ownerLoginId&&brew.ownerLoginId!==user.loginId?'/community':'/brews'); }, onError: error => toast(error.message,'error') });
+  const visibility = useMutation({
+    mutationFn: isPublic => api(`/admin/brews/${id}/visibility`, {method:'PATCH', body:jsonBody({isPublic})}),
+    onSuccess: () => { queryClient.invalidateQueries({queryKey:[...queryKeys.brews,id]}); queryClient.invalidateQueries({queryKey:['admin']}); queryClient.invalidateQueries({queryKey:['community']}); queryClient.invalidateQueries({queryKey:queryKeys.brews}); toast('Visibilitas seduhan diperbarui'); },
+    onError: error => toast(error.message,'error')
+  });
   const favorite = useMutation({
     mutationFn: () => api(`/brews/${id}/favorite`, {method:'PATCH'}),
     onMutate: async () => { await queryClient.cancelQueries({queryKey:[...queryKeys.brews,id]}); const previous=queryClient.getQueryData([...queryKeys.brews,id]); queryClient.setQueryData([...queryKeys.brews,id],current=>current?{...current,isFavorite:!current.isFavorite}:current); return {previous}; },
@@ -805,17 +829,21 @@ function BrewDetail() {
     onSettled: () => { queryClient.invalidateQueries({queryKey:queryKeys.brews}); queryClient.invalidateQueries({queryKey:[...queryKeys.brews,id]}); }
   });
   const brew = query.data;
+  const isOwner=brew?.ownerLoginId===user.loginId;
+  const canAdminManage=user.role==='admin';
+  const canArchive=isOwner||(canAdminManage&&brew?.isPublic);
   return <main><PageHeader title="Catatan seduhan" back/><DataState query={query}>{brew && <div className="detail-enter">
-    <Card className="detail-hero"><div className="detail-icon"><Coffee size={25}/></div><div className="eyebrow">{methodLabel(brew.method)} · {dateLabel(brew.brewedAt)}</div><h2>{brew.bean?.name}</h2><p>{brew.bean?.origin}</p><div className="detail-rating"><Stars value={brew.rating}/><b>{brew.rating}.0</b><button className={`heart-button ${brew.isFavorite?'liked':''}`} aria-label={brew.isFavorite?'Hapus dari favorit':'Tambahkan ke favorit'} onClick={()=>favorite.mutate()}><Heart size={19} fill={brew.isFavorite?'currentColor':'none'}/></button></div></Card>
+    <Card className="detail-hero"><div className="detail-icon"><Coffee size={25}/></div><div className="eyebrow">{methodLabel(brew.method)} · {dateLabel(brew.brewedAt)}</div><h2>{brew.bean?.name}</h2><p>{brew.bean?.origin}</p>{brew.ownerLoginId&&<p className="brew-owner">Dibagikan oleh @{brew.ownerLoginId}</p>}<div className="detail-rating"><Stars value={brew.rating}/><b>{brew.rating}.0</b>{isOwner&&<button className={`heart-button ${brew.isFavorite?'liked':''}`} aria-label={brew.isFavorite?'Hapus dari favorit':'Tambahkan ke favorit'} onClick={()=>favorite.mutate()}><Heart size={19} fill={brew.isFavorite?'currentColor':'none'}/></button>}</div><div className="chip-list"><Badge tone={brew.isPublic?'warm':'default'}>{brew.isPublic?'Publik':'Pribadi'}</Badge></div></Card>
     <div className="detail-section-title"><h2>Parameter seduh</h2><Badge tone="warm">1:{Number(brew.ratio).toFixed(1)}</Badge></div>
     <Card className="parameter-grid"><Param label="Dosis" value={`${brew.doseGrams} g`}/><Param label="Air" value={`${brew.waterGrams} g`}/><Param label="Suhu" value={brew.waterTempC ? `${brew.waterTempC}°C`:'—'}/><Param label="Grind" value={grindLabel(brew.grindSize)}/><Param label="Penggiling" value={brew.grinderSetting||'—'}/><Param label="Waktu" value={formatTime(brew.brewTimeSeconds)}/><Param label="TDS" value={brew.tdsPercent?`${brew.tdsPercent}%`:'—'}/></Card>
     {brew.cuppingAverage && <Card className="cupping-panel"><div className="section-title"><div><div className="eyebrow">PENILAIAN SENSORI</div><h2>Cupping</h2></div><strong>{brew.cuppingAverage}<small> / 10</small></strong></div>{Object.entries(brew.cupping||{}).filter(([,v])=>v).map(([key,value])=><div className="score-row" key={key}><span>{scoreLabel(key)}</span><div className="score-track"><i style={{width:`${value*10}%`}}/></div><b>{value}</b></div>)}</Card>}
     {!!brew.tasteTags?.length && <div className="detail-block"><h3>Karakter rasa</h3><div className="chip-list">{brew.tasteTags.map(tag=><span className="taste-chip" key={tag}>{tag}</span>)}</div></div>}
-    {brew.notes&&<Card className="notes-card"><div className="eyebrow">CATATAN PRIBADI</div><p>{brew.notes}</p></Card>}
-    <Link className="related-link" to={`/beans/${brew.bean?.id}`}><BeanIcon size={18}/> Lihat detail Biji Kopi <ArrowRight size={16}/></Link>
-    <div className="detail-actions"><Link className="button button-outline" to={`/brews/${id}/edit`}>Ubah catatan</Link><button className="button button-danger-soft" onClick={()=>setConfirm(true)}>Arsipkan</button></div>
+    {brew.notes&&<Card className="notes-card"><div className="eyebrow">{brew.isPublic?'CATATAN YANG DIBAGIKAN':'CATATAN PRIBADI'}</div><p>{brew.notes}</p></Card>}
+    {isOwner&&<Link className="related-link" to={`/beans/${brew.bean?.id}`}><BeanIcon size={18}/> Lihat detail Biji Kopi <ArrowRight size={16}/></Link>}
+    {canAdminManage&&<label className="visibility-option admin-visibility"><input type="checkbox" checked={Boolean(brew.isPublic)} disabled={visibility.isPending} onChange={event=>visibility.mutate(event.target.checked)}/><span><b>Visibilitas (admin)</b><small>Admin dapat mengatur apakah seduhan ini ditampilkan ke pengguna.</small></span><Globe size={18}/></label>}
+    {(isOwner||(canAdminManage&&brew.isPublic))&&<div className="detail-actions">{(isOwner||brew.isPublic)&&<Link className="button button-outline" to={`/brews/${id}/edit`}>Ubah catatan</Link>}{canArchive&&<button className="button button-danger-soft" onClick={()=>setConfirm(true)}>Arsipkan</button>}</div>}
     <button className="button button-primary full-button" onClick={()=>navigate(`/timer${brew.bean?.id?`?beanId=${encodeURIComponent(brew.bean.id)}`:''}`,{state:{method:brew.method,beanId:brew.bean?.id,doseGrams:brew.doseGrams,waterGrams:brew.waterGrams,waterTempC:brew.waterTempC}})}><RotateCcw size={17}/> Seduh lagi</button>
-  </div>}</DataState>{confirm&&<ConfirmDialog title="Arsipkan catatan ini?" description="Seduhan akan disembunyikan dari jurnal aktif semua pengguna. Data dapat dipulihkan atau dihapus permanen melalui halaman Arsip." onCancel={()=>setConfirm(false)} onConfirm={()=>remove.mutate()} pending={remove.isPending} confirmLabel="Pindahkan ke Arsip" pendingLabel="Memindahkan..."/>}</main>;
+  </div>}</DataState>{confirm&&<ConfirmDialog title="Arsipkan catatan ini?" description="Seduhan akan disembunyikan dari halaman publik dan disimpan di Arsip." onCancel={()=>setConfirm(false)} onConfirm={()=>remove.mutate()} pending={remove.isPending} confirmLabel="Pindahkan ke Arsip" pendingLabel="Memindahkan..."/>}</main>;
 }
 function Param({ label, value }) { return <div className="parameter"><span>{label}</span><b>{value}</b></div>; }
 const labels={aroma:'Aroma',flavor:'Rasa',acidity:'Keasaman',body:'Body',sweetness:'Kemanisan',aftertaste:'Aftertaste',balance:'Keseimbangan'};
@@ -835,7 +863,7 @@ function BeanDetail() {
     <div className="section-title"><h2>Seduhan dengan Biji Kopi ini</h2></div>{bean.recentBrews?.length?bean.recentBrews.map(brew=><BrewCard key={brew.id} brew={brew} compact/>):<div className="empty-inline">Belum pernah diseduh.</div>}
     <Link className="button button-primary full-button" to={`/timer?beanId=${encodeURIComponent(bean.id)}`}><Coffee size={17}/> Mulai seduh dengan Biji Kopi ini</Link>
     <div className="detail-actions"><Link className="button button-outline" to={`/beans/${id}/edit`}>Ubah Biji Kopi</Link><button className="button button-danger-soft" onClick={()=>setConfirm(true)}>Arsipkan</button></div>
-  </div>}</DataState>{confirm&&<ConfirmDialog title="Arsipkan Biji Kopi ini?" description="Biji Kopi dan semua Seduhan terkait akan dipindahkan ke Arsip untuk semua pengguna. Kamu dapat memulihkan semuanya bersama-sama atau menghapusnya permanen dari halaman Arsip." onCancel={()=>setConfirm(false)} onConfirm={()=>remove.mutate()} pending={remove.isPending} confirmLabel="Pindahkan ke Arsip" pendingLabel="Memindahkan..."/>}</main>;
+  </div>}</DataState>{confirm&&<ConfirmDialog title="Arsipkan Biji Kopi ini?" description="Biji Kopi dan semua Seduhan terkait milikmu akan dipindahkan ke Arsip. Kamu dapat memulihkan semuanya bersama-sama atau menghapusnya permanen dari halaman Arsip." onCancel={()=>setConfirm(false)} onConfirm={()=>remove.mutate()} pending={remove.isPending} confirmLabel="Pindahkan ke Arsip" pendingLabel="Memindahkan..."/>}</main>;
 }
 
 function BeanForm() {
@@ -913,19 +941,20 @@ function BeanForm() {
 }
 
 function BrewForm() {
-  const {id}=useParams(); const editing=Boolean(id); const navigate=useNavigate(); const queryClient=useQueryClient(); const {toast}=useOutletContext(); const [searchParams]=useSearchParams(); const location=useLocation();
+  const {id}=useParams(); const editing=Boolean(id); const navigate=useNavigate(); const queryClient=useQueryClient(); const {toast,user}=useOutletContext(); const [searchParams]=useSearchParams(); const location=useLocation();
   const existing=useQuery({queryKey:[...queryKeys.brews,id],queryFn:()=>fetchData(`/brews/${id}`),enabled:editing});
   const beanQuery=useQuery({queryKey:queryKeys.beans,queryFn:()=>fetchData('/beans?limit=50')});
-  const [form,setForm]=useState({bean:searchParams.get('beanId')||'',method:'v60',doseGrams:15,waterGrams:240,waterTempC:94,grindSize:'medium_fine',grinderSetting:'',brewTimeSeconds:180,tdsPercent:'',rating:0,cupping:{},tasteTags:[],notes:'',isFavorite:false,brewedAt:localDateTime(new Date())});
+  const [form,setForm]=useState({bean:searchParams.get('beanId')||'',method:'v60',doseGrams:15,waterGrams:240,waterTempC:94,grindSize:'medium_fine',grinderSetting:'',brewTimeSeconds:180,tdsPercent:'',rating:0,cupping:{},tasteTags:[],notes:'',isFavorite:false,isPublic:false,brewedAt:localDateTime(new Date())});
   const [taste,setTaste]=useState(''); const [errors,setErrors]=useState({}); const [showCupping,setShowCupping]=useState(false);
-  const beans=beanQuery.data||[];
+  const adminEditing=editing&&user?.role==='admin'&&existing.data?.ownerLoginId!==user.loginId;
+  const beans=adminEditing&&existing.data?.bean?[existing.data.bean]:beanQuery.data||[];
   useEffect(()=>{
     if(existing.data){const b=existing.data;setForm({...b,bean:b.bean?.id||b.bean,brewedAt:b.brewedAt?localDateTime(b.brewedAt):''});}
     else if(!editing&&location.state){const preset=location.state;setForm(current=>({...current,...preset,bean:searchParams.get('beanId')||current.bean}));}
   },[existing.data,editing,location.state,searchParams]);
   const save=useMutation({
-    mutationFn:data=>editing?jsonMutation(`/brews/${id}`,'PUT',data):jsonMutation('/brews','POST',data),
-    onSuccess:result=>{queryClient.invalidateQueries({queryKey:queryKeys.brews});queryClient.invalidateQueries({queryKey:queryKeys.stats});queryClient.invalidateQueries({queryKey:queryKeys.beans});toast('Seduhan tersimpan');navigate(`/brews/${result.data.id}`);},
+    mutationFn:data=>editing?jsonMutation(adminEditing?`/admin/brews/${id}`:`/brews/${id}`,'PUT',data):jsonMutation('/brews','POST',data),
+    onSuccess:result=>{queryClient.invalidateQueries({queryKey:queryKeys.brews});queryClient.invalidateQueries({queryKey:['community']});queryClient.invalidateQueries({queryKey:queryKeys.stats});queryClient.invalidateQueries({queryKey:queryKeys.beans});toast('Seduhan tersimpan');navigate(`/brews/${result.data.id}`);},
     onError:error=>{const next=mapFieldErrors(error.errors);setErrors(next);if(next.cupping){setShowCupping(true);setTimeout(()=>focusFirstError(next,brewErrorIds),0);}else focusFirstError(next,brewErrorIds);toast(error.message,'error');}
   });
   const update=(key,value)=>{setForm(current=>({...current,[key]:value}));setErrors(current=>({...current,[key]:''}));};
@@ -958,7 +987,7 @@ function BrewForm() {
   };
   return <main className="form-page"><PageHeader title={editing?'Ubah seduhan':'Catat seduhan'} back eyebrow="JURNAL SEDUH"/>{(editing&&existing.isPending)||beanQuery.isPending?<Loading rows={5}/>:<form className="form-content" onSubmit={submit} noValidate>
     <FormErrorSummary errors={errors} ids={brewErrorIds} labels={brewErrorLabels}/>
-    <div className="field"><label htmlFor="brew-bean">Biji Kopi *</label><select id="brew-bean" aria-invalid={Boolean(errors.bean)} aria-describedby={errors.bean?'brew-bean-error':undefined} value={form.bean} onChange={e=>update('bean',e.target.value)}><option value="">Pilih Biji Kopi</option>{beans.map(bean=><option key={bean.id} value={bean.id}>{bean.name} · {bean.origin}</option>)}</select><FieldError id="brew-bean-error" error={errors.bean}/><Link className="helper-link" to="/beans/new">+ Tambah Biji Kopi baru</Link></div>
+    <div className="field"><label htmlFor="brew-bean">Biji Kopi *</label><select id="brew-bean" disabled={adminEditing} aria-invalid={Boolean(errors.bean)} aria-describedby={errors.bean?'brew-bean-error':undefined} value={form.bean} onChange={e=>update('bean',e.target.value)}><option value="">Pilih Biji Kopi</option>{beans.map(bean=><option key={bean.id} value={bean.id}>{bean.name} · {bean.origin}</option>)}</select><FieldError id="brew-bean-error" error={errors.bean}/>{!adminEditing&&<Link className="helper-link" to="/beans/new">+ Tambah Biji Kopi baru</Link>}</div>
     <div className="field"><label>Metode seduh</label><div className="method-grid" id="method-field" aria-invalid={Boolean(errors.method)}>{methods.map(item=><button type="button" key={item.method} className={`method-option ${form.method===item.method?'selected':''}`} onClick={()=>applyMethod(item.method)}><Coffee size={17}/>{item.label}</button>)}</div><FieldError id="method-error" error={errors.method}/></div>
     <div className="field-row"><div className="field"><label htmlFor="dose">Dosis (g) *</label><input id="dose" type="number" min="5" max="100" step="0.1" aria-invalid={Boolean(errors.doseGrams)} aria-describedby={errors.doseGrams?'dose-error':undefined} value={form.doseGrams} onChange={e=>update('doseGrams',safeNumber(e.target.value))}/><FieldError id="dose-error" error={errors.doseGrams}/></div><div className="field"><label htmlFor="water">Air (g) *</label><input id="water" type="number" min="20" max="2000" step="1" aria-invalid={Boolean(errors.waterGrams)} aria-describedby={errors.waterGrams?'water-error':undefined} value={form.waterGrams} onChange={e=>update('waterGrams',safeNumber(e.target.value))}/><FieldError id="water-error" error={errors.waterGrams}/></div></div>
     <div className="ratio-preview"><span>Rasio seduh</span><b>1:{(Number(form.waterGrams||0)/Math.max(Number(form.doseGrams||1),1)).toFixed(1)}</b></div>
@@ -971,6 +1000,7 @@ function BrewForm() {
     {showCupping&&<div className="cupping-form">{Object.entries(labels).map(([key,label])=><label className="rating-slider" key={key}><span>{label}<b>{form.cupping[key]||5}</b></span><input aria-label={label} type="range" min="1" max="10" value={form.cupping[key]||5} onChange={e=>update('cupping',{...form.cupping,[key]:Number(e.target.value)})}/></label>)}</div>}
     <div className="field"><label htmlFor="brew-taste">Tag rasa</label><div className="chip-list suggestion-list">{['Cokelat','Karamel','Buah beri','Jeruk','Floral','Kacang','Rempah','Manis madu','Earthy','Asam segar'].map(item=><Chip key={item} selected={form.tasteTags.includes(item)} onClick={()=>form.tasteTags.includes(item)?update('tasteTags',form.tasteTags.filter(x=>x!==item)):addTaste(item)}>{item}</Chip>)}</div><div className="chip-entry"><input id="brew-taste" aria-invalid={Boolean(errors.tasteTags)} aria-describedby={errors.tasteTags?'brew-taste-error':undefined} value={taste} onChange={e=>setTaste(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();addTaste();}}} placeholder="Tag lainnya..."/><button type="button" onClick={()=>addTaste()}><Plus size={17}/></button></div><FieldError id="brew-taste-error" error={errors.tasteTags}/></div>
     <div className="field"><label htmlFor="brew-notes">Catatan</label><textarea id="brew-notes" maxLength="1000" rows="4" aria-invalid={Boolean(errors.notes)} aria-describedby={errors.notes?'brew-notes-error':undefined} value={form.notes||''} onChange={e=>update('notes',e.target.value)} placeholder="Apa yang kamu rasakan?"/><FieldError id="brew-notes-error" error={errors.notes}/></div>
+    <label className="visibility-option"><input type="checkbox" checked={Boolean(form.isPublic)} onChange={event=>update('isPublic',event.target.checked)}/><span><b>Bagikan sebagai seduhan publik</b><small>Semua pengguna yang login dapat melihat resep dan catatan ini. Data pribadimu yang lain tetap aman.</small></span><Globe size={18}/></label>
     <div className="field"><label htmlFor="brewed-at">Tanggal dan waktu</label><input id="brewed-at" type="datetime-local" aria-invalid={Boolean(errors.brewedAt)} aria-describedby={errors.brewedAt?'brewed-at-error':undefined} value={form.brewedAt} onChange={e=>update('brewedAt',e.target.value)}/><FieldError id="brewed-at-error" error={errors.brewedAt}/></div>
     <button className="button button-primary sticky-save" disabled={save.isPending}><LiquidGlassShader/><span>{save.isPending?'Menyimpan...':'Simpan seduhan'}</span> <Check size={18}/></button>
   </form>}</main>;
@@ -1255,7 +1285,13 @@ function BrewScene({method,stepIndex,running,finished,title,caption}) {
 }
 
 function ProfilePage() {
-  return <main><PageHeader title="Profil pengembang" eyebrow="TENTANG PEMBUAT"/>
+  const {user,onLogout}=useOutletContext();
+  const RoleIcon=user.role==='admin'?ShieldCheck:Coffee;
+  return <main><PageHeader title="Profil" eyebrow="AKUN SEDUHLOG"/>
+    <Card className="account-card"><div className="shortcut-icon"><RoleIcon size={20}/></div><div><div className="eyebrow">AKUN AKTIF</div><b>@{user.loginId}</b><small>Peran: {user.role==='admin'?'Admin':'Pengguna'}</small></div><button className="button button-small button-outline" onClick={onLogout}><LogOut size={15}/> Keluar</button></Card>
+    <Link className="profile-shortcut card" to="/community"><span className="shortcut-icon"><Globe size={19}/></span><span><b>Seduhan publik</b><small>Jelajahi resep yang dibagikan pengguna</small></span><ChevronRight size={18}/></Link>
+    {user.role==='admin'&&<Link className="profile-shortcut card" to="/admin"><span className="shortcut-icon"><ShieldCheck size={19}/></span><span><b>Panel admin</b><small>Pantau akun dan kelola seduhan publik</small></span><ChevronRight size={18}/></Link>}
+    <PageHeader title="Profil pengembang" eyebrow="TENTANG PEMBUAT"/>
     <Card className="profile-card"><div className="profile-avatar">FS</div><div className="eyebrow">PENGEMBANG</div><h2>{profile.name}</h2><p>{profile.program}<br/>{profile.university}</p><div className="profile-identity"><span>NIM</span><b>{profile.nim}</b></div><a className="profile-link" href={`https://github.com/${profile.github}`} target="_blank" rel="noreferrer">@{profile.github} <ArrowRight size={15}/></a></Card>
     <Link className="profile-shortcut card" to="/archive"><span className="shortcut-icon"><ArchiveIcon size={19}/></span><span><b>Arsip</b><small>Pulihkan atau hapus data secara permanen</small></span><ChevronRight size={18}/></Link>
     <Link className="profile-shortcut card" to="/about"><span className="shortcut-icon"><Info size={19}/></span><span><b>Tentang aplikasi</b><small>Informasi SeduhLog dan teknologi</small></span><ChevronRight size={18}/></Link>
@@ -1263,9 +1299,65 @@ function ProfilePage() {
   </main>;
 }
 
+function AdminDataList({type,title}) {
+  const [page,setPage]=useState(1);
+  const [confirm,setConfirm]=useState(null);
+  const queryClient=useQueryClient();
+  const {toast}=useOutletContext();
+  const query=useQuery({
+    queryKey:['admin-data',type,page],
+    queryFn:()=>api(`/admin/data?type=${type}&page=${page}&limit=10`)
+  });
+  const visibility=useMutation({
+    mutationFn:({id,isPublic})=>api(`/admin/brews/${id}/visibility`,{method:'PATCH',body:jsonBody({isPublic})}),
+    onSuccess:()=>{queryClient.invalidateQueries({queryKey:['admin']});queryClient.invalidateQueries({queryKey:['admin-data']});queryClient.invalidateQueries({queryKey:['community']});toast('Visibilitas seduhan diperbarui');},
+    onError:error=>toast(error.message,'error')
+  });
+  const archive=useMutation({
+    mutationFn:id=>api(`/admin/brews/${id}`,{method:'DELETE'}),
+    onSuccess:()=>{setConfirm(null);queryClient.invalidateQueries({queryKey:['admin']});queryClient.invalidateQueries({queryKey:['admin-data']});queryClient.invalidateQueries({queryKey:['community']});toast('Seduhan publik dipindahkan ke Arsip');},
+    onError:error=>toast(error.message,'error')
+  });
+  const items=query.data?.data||[];
+  return <Card className="admin-data-card">
+    <div className="admin-section-heading"><div><div className="eyebrow">{type==='brews'?'CATATAN PENGGUNA':'KOLEKSI PENGGUNA'}</div><h2>{title}</h2></div><Badge>{query.data?.meta.total??'—'}</Badge></div>
+    <DataState query={query} empty={`Belum ada data ${type==='brews'?'seduhan':'biji kopi'}.`}>
+      {items.length>0&&<div className="admin-record-list">{items.map(item=><article className="admin-record" key={item.id}>
+        <div className="admin-record-main">
+          <div className="admin-record-title"><b>{type==='brews'?item.bean?.name:item.name}</b><Badge tone={item.archivedAt?'default':item.isPublic?'warm':'default'}>{item.archivedAt?'Diarsipkan':type==='brews'?(item.isPublic?'Publik':'Pribadi'):'Biji kopi'}</Badge></div>
+          <p>{type==='brews'?`${methodLabel(item.method)} · ${dateLabel(item.brewedAt)} · Rating ${item.rating}/5`:item.origin}</p>
+          <small>Pemilik: @{item.ownerLoginId} · {item.ownerRole==='admin'?'Admin':'Pengguna'}</small>
+          {type==='brews'&&item.notes&&<p className="admin-record-note">{item.notes}</p>}
+        </div>
+        {type==='brews'&&!item.archivedAt&&<div className="admin-record-actions">
+          <button className="button button-small button-outline" disabled={visibility.isPending} onClick={()=>visibility.mutate({id:item.id,isPublic:!item.isPublic})}>{item.isPublic?'Jadikan pribadi':'Jadikan publik'}</button>
+          {item.isPublic&&<button className="button button-small button-danger-soft" onClick={()=>setConfirm(item)}>Arsipkan</button>}
+          {item.isPublic&&<Link className="button button-small button-outline" to={`/brews/${item.id}/edit`}>Kelola</Link>}
+        </div>}
+      </article>)}</div>}
+    </DataState>
+    {query.data?.meta.totalPages>1&&<div className="admin-pagination"><button className="button button-small button-outline" disabled={page<=1} onClick={()=>setPage(value=>value-1)}>Sebelumnya</button><span>Halaman {page} dari {query.data.meta.totalPages}</span><button className="button button-small button-outline" disabled={page>=query.data.meta.totalPages} onClick={()=>setPage(value=>value+1)}>Berikutnya</button></div>}
+    {confirm&&<ConfirmDialog title="Arsipkan seduhan publik?" description="Seduhan akan dihapus dari halaman publik dan dipindahkan ke Arsip. Pengguna lain tidak dapat melihatnya lagi." onCancel={()=>setConfirm(null)} onConfirm={()=>archive.mutate(confirm.id)} pending={archive.isPending} confirmLabel="Arsipkan" pendingLabel="Mengarsipkan..."/>}
+  </Card>;
+}
+
+function AdminPage() {
+  const query=useQuery({queryKey:['admin','overview'],queryFn:()=>fetchData('/admin/overview')});
+  const data=query.data;
+  return <main><PageHeader title="Pemantauan aplikasi" eyebrow="DASHBOARD ADMIN" action={<ShieldCheck size={21}/>}/>
+    <p className="community-intro">Ringkasan pengguna dan aktivitas jurnal. Data pribadi hanya dapat dilihat admin; aksi moderasi di bawah ini dibatasi pada pengelolaan seduhan.</p>
+    <DataState query={query}>{data&&<>
+      <div className="stats-grid admin-stats"><StatCard label="Pengguna terdaftar" value={data.totals.users} icon={Home}/><StatCard label="Biji kopi aktif" value={data.totals.beans} icon={BeanIcon}/><StatCard label="Seduhan aktif" value={data.totals.brews} icon={Coffee}/><StatCard label="Seduhan 7 hari" value={data.totals.brews_this_week} icon={Activity}/></div>
+      <Card className="admin-data-card"><div className="admin-section-heading"><div><div className="eyebrow">RINGKASAN AKUN</div><h2>Aktivitas pengguna</h2></div></div><div className="admin-user-list">{data.users.map(account=><div className="admin-user-row" key={account.id}><div><b>@{account.loginId}</b><Badge tone={account.role==='admin'?'warm':'default'}>{account.role}</Badge></div><span>{account.beanCount} biji kopi · {account.brewCount} seduhan</span><small>{account.lastBrewAt?`Seduhan terakhir ${dateLabel(account.lastBrewAt)}`:'Belum ada seduhan'}</small></div>)}</div></Card>
+      <AdminDataList type="brews" title="Semua seduhan"/>
+      <AdminDataList type="beans" title="Semua biji kopi"/>
+    </>}</DataState>
+  </main>;
+}
+
 function AboutPage() {
   return <main><PageHeader title="Tentang aplikasi" back eyebrow="RUANG KECIL UNTUK RASA"/>
-    <Card className="about-card about-page-card"><div className="about-icon"><Coffee/></div><div className="eyebrow">TUGAS AKHIR PRAKTIKUM</div><h2>SeduhLog: PWA Jurnal Seduh Kopi dan Cupping Notes</h2><p>Jurnal untuk merekam setiap seduhan, mengelola Biji Kopi, dan memahami rasa di setiap cangkir. Data saat ini digunakan bersama tanpa login.</p><div className="version-pill">Versi {__APP_VERSION__}</div><div className="tech-stack"><Badge>React</Badge><Badge>Express API</Badge><Badge>Supabase PostgreSQL</Badge><Badge>PWA</Badge></div></Card>
+    <Card className="about-card about-page-card"><div className="about-icon"><Coffee/></div><div className="eyebrow">TUGAS AKHIR PRAKTIKUM</div><h2>SeduhLog: PWA Jurnal Seduh Kopi dan Cupping Notes</h2><p>Jurnal untuk merekam seduhan, mengelola koleksi Biji Kopi, dan memahami rasa di setiap cangkir. Data pribadi terpisah per akun; seduhan tertentu dapat dibagikan secara publik.</p><div className="version-pill">Versi {__APP_VERSION__}</div><div className="tech-stack"><Badge>React</Badge><Badge>Express API</Badge><Badge>Supabase PostgreSQL</Badge><Badge>PWA</Badge></div></Card>
     <Card className="about-extra"><div className="eyebrow">DIBUAT UNTUK</div><p>Praktikum Pemrograman Perangkat Bergerak</p><p>SeduhLog membantu menyimpan resep, catatan sensori, dan koleksi Biji Kopi dalam satu jurnal digital.</p></Card>
     <a className="repo-link" href={profile.repository} target="_blank" rel="noreferrer"><Share size={16}/> Repo aplikasi di GitHub <ArrowRight size={15}/></a>
   </main>;
@@ -1293,8 +1385,78 @@ function NotFound() {
   return <main className="not-found"><div className="empty-art"><Coffee size={40}/></div><div className="eyebrow">404 · HALAMAN TIDAK DITEMUKAN</div><h1>Sepertinya terlalu jauh dari cangkir.</h1><p>Halaman yang kamu cari tidak ada atau sudah berpindah.</p><Link className="button button-primary" to="/">Kembali ke beranda <ArrowRight size={17}/></Link></main>;
 }
 
+function LoginPage({onLogin}) {
+  const navigate=useNavigate();
+  const [loginId,setLoginId]=useState('');
+  const [password,setPassword]=useState('');
+  const [error,setError]=useState('');
+  const [pending,setPending]=useState(false);
+  const submit=async event=>{
+    event.preventDefault();
+    setError('');
+    setPending(true);
+    try {
+      const result=await api('/auth/login',{method:'POST',body:jsonBody({loginId,password})});
+      localStorage.setItem('seduhlog-auth-token',result.data.token);
+      onLogin(result.data.user);
+      navigate('/',{replace:true});
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setPending(false);
+    }
+  };
+  return <main className="login-page"><div className="login-mark"><Coffee size={26}/></div><div className="eyebrow">JURNAL SEDUH PERSONAL</div><h1>Selamat datang di SeduhLog.</h1><p>Masuk untuk membuka jurnal dan koleksi biji kopi milikmu.</p>
+    <form className="login-form card" onSubmit={submit}>
+      <div className="field"><label htmlFor="login-id">ID pengguna</label><input id="login-id" autoComplete="username" required maxLength={40} value={loginId} onChange={event=>setLoginId(event.target.value)} placeholder="Masukkan ID"/></div>
+      <div className="field"><label htmlFor="login-password">Password</label><input id="login-password" type="password" autoComplete="current-password" required value={password} onChange={event=>setPassword(event.target.value)} placeholder="Masukkan password"/></div>
+      {error&&<p className="login-error" role="alert">{error}</p>}
+      <button className="button button-primary full-button" disabled={pending}>{pending?'Memeriksa akun...':'Masuk'}<ArrowRight size={17}/></button>
+    </form>
+    <small className="login-footnote">Data jurnal pribadi hanya dapat diakses oleh pemilik akun.</small>
+  </main>;
+}
+
 function RouterApp({toast,setToast,theme,setTheme}) {
-  return <BrowserRouter><Routes><Route element={<AppLayout toast={toast} setToast={setToast} theme={theme} setTheme={setTheme}/>}><Route path="/" element={<AppHome/>}/><Route path="/brews" element={<BrewList/>}/><Route path="/beans" element={<BeanList/>}/><Route path="/archive" element={<ArchivePage/>}/><Route path="/timer" element={<TimerPage/>}/><Route path="/profile" element={<ProfilePage/>}/><Route path="/about" element={<AboutPage/>}/><Route path="/settings" element={<SettingsPage/>}/><Route path="/brews/new" element={<BrewForm/>}/><Route path="/brews/:id/edit" element={<BrewForm/>}/><Route path="/brews/:id" element={<BrewDetail/>}/><Route path="/beans/new" element={<BeanForm/>}/><Route path="/beans/:id/edit" element={<BeanForm/>}/><Route path="/beans/:id" element={<BeanDetail/>}/><Route path="*" element={<NotFound/>}/></Route></Routes></BrowserRouter>;
+  const [user,setUser]=useState(null);
+  const [authLoading,setAuthLoading]=useState(true);
+  const queryClient=useQueryClient();
+  useEffect(()=>{
+    let active=true;
+    const clearSession=()=>{
+      localStorage.removeItem('seduhlog-auth-token');
+      queryClient.clear();
+      if(active)setUser(null);
+    };
+    const onUnauthorized=()=>clearSession();
+    window.addEventListener('seduhlog:unauthorized',onUnauthorized);
+    const token=localStorage.getItem('seduhlog-auth-token');
+    if(!token){setAuthLoading(false);}
+    else fetchData('/auth/me')
+      .then(account=>{if(active)setUser(account);})
+      .catch(()=>clearSession())
+      .finally(()=>{if(active)setAuthLoading(false);});
+    return ()=>{active=false;window.removeEventListener('seduhlog:unauthorized',onUnauthorized);};
+  },[queryClient]);
+  const logout=async()=>{
+    let failure;
+    try { await api('/auth/logout',{method:'POST'}); }
+    catch(error) { failure=error; }
+    finally {
+      localStorage.removeItem('seduhlog-auth-token');
+      queryClient.clear();
+      setUser(null);
+    }
+    if(failure)setToast({message:`Keluar dari perangkat, tetapi sesi server gagal dihapus: ${failure.message}`,type:'error'});
+  };
+  if(authLoading)return <div className="page-frame"><Loading rows={2}/></div>;
+  return <BrowserRouter><Routes>
+    <Route path="/login" element={user?<Navigate to="/" replace/>:<LoginPage onLogin={setUser}/>}/>
+    <Route element={user?<AppLayout toast={toast} setToast={setToast} theme={theme} setTheme={setTheme} user={user} onLogout={logout}/>:<Navigate to="/login" replace/>}>
+      <Route path="/" element={<AppHome/>}/><Route path="/brews" element={<BrewList/>}/><Route path="/beans" element={<BeanList/>}/><Route path="/community" element={<CommunityPage/>}/><Route path="/admin" element={user?.role==='admin'?<AdminPage/>:<Navigate to="/" replace/>}/>
+      <Route path="/archive" element={<ArchivePage/>}/><Route path="/timer" element={<TimerPage/>}/><Route path="/profile" element={<ProfilePage/>}/><Route path="/about" element={<AboutPage/>}/><Route path="/settings" element={<SettingsPage/>}/><Route path="/brews/new" element={<BrewForm/>}/><Route path="/brews/:id/edit" element={<BrewForm/>}/><Route path="/brews/:id" element={<BrewDetail/>}/><Route path="/beans/new" element={<BeanForm/>}/><Route path="/beans/:id/edit" element={<BeanForm/>}/><Route path="/beans/:id" element={<BeanDetail/>}/><Route path="*" element={<NotFound/>}/>
+    </Route>
+  </Routes></BrowserRouter>;
 }
 
 export default function App() {

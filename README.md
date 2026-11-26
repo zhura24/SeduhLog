@@ -7,13 +7,16 @@ SeduhLog adalah aplikasi jurnal seduh kopi untuk menyimpan resep, profil Biji Ko
 - Splash-screen pembuka dengan tiga tahap onboarding, ilustrasi cangkir dan biji yang dianimasikan, serta tata letak responsif untuk ponsel dan desktop.
 - Dashboard dengan statistik dan grafik seduhan 8 minggu.
 - Pengelolaan koleksi Biji Kopi dan jurnal seduhan, pencarian, filter, pagination, favorit, serta detail data.
-- Arsip untuk Biji Kopi dan Seduhan; memulihkan Biji Kopi juga memulihkan Seduhan yang ikut diarsipkan bersamanya. Penghapusan permanen tersedia dengan konfirmasi.
+- Login ID/password dengan peran pengguna dan admin. Jurnal serta koleksi Biji Kopi dipisahkan per akun.
+- Seduhan dapat disimpan pribadi atau dibagikan ke halaman komunitas yang hanya bisa dibuka setelah login.
+- Panel admin untuk memantau akun dan seluruh data, mengatur visibilitas seduhan, mengedit seduhan publik, dan mengarsipkan seduhan publik.
+- Arsip untuk Biji Kopi dan Seduhan per akun. Mengarsipkan Biji Kopi mengarsipkan semua Seduhan aktif terkait, baik publik maupun pribadi; mengarsipkan Seduhan saja tidak mengarsipkan Biji Kopinya. Memulihkan Biji Kopi hanya memulihkan Seduhan yang ikut diarsipkan bersamanya.
 - Pesan validasi ditampilkan pada kolom terkait dan dirangkum agar pengguna tahu bagian yang perlu diperbaiki.
 - Timer resep seduh dengan langkah, rasio, suhu, progress, bunyi, getar, dan dukungan Wake Lock bila tersedia.
 - Ilustrasi animasi pada timer yang berubah mengikuti metode seduh dan langkah aktif, termasuk efek menuang, blooming, pengepresan, dan ekstraksi.
 - Kalkulator rasio kopi/air, tema terang/gelap/sistem, status online/offline, dan dukungan instalasi PWA.
 - Tab Profil berisi identitas pengembang; informasi aplikasi dan pengaturan tersedia sebagai halaman terpisah dari Profil.
-- API REST Express + Supabase PostgreSQL, validasi Zod, dan skrip data contoh.
+- API REST Express + Supabase PostgreSQL, validasi Zod, sesi login server-side, dan skrip data contoh.
 
 ## Tangkapan layar
 
@@ -23,7 +26,7 @@ Tambahkan tangkapan layar Beranda, Seduhan, Biji Kopi, Timer, dan Profil di sini
 
 - `client/`: React 18, Vite, React Router, TanStack Query, Tailwind CSS, dan Workbox PWA.
 - `server/`: Express 4 REST API, PostgreSQL, Zod, dan Vitest/Supertest.
-- Login belum tersedia; seluruh pengguna saat ini melihat dan mengubah data bersama yang sama. Server membutuhkan Supabase PostgreSQL untuk penyimpanan persisten.
+- Server membutuhkan Supabase PostgreSQL untuk penyimpanan persisten. Autentikasi wajib untuk semua data selain health check dan daftar metode seduh.
 
 ## Menjalankan lokal
 
@@ -31,16 +34,16 @@ Prasyarat: Node.js 20+ dan npm.
 
 1. Buat project di Supabase. Buka **Project Settings → Database → Connection string → Transaction pooler**, pilih URI, lalu salin connection string. Transaction pooler direkomendasikan untuk backend serverless. Ganti placeholder password di URI secara lokal; jangan kirim atau commit password.
 2. Salin `server/.env.example` menjadi `server/.env`, lalu isi `DATABASE_URL` dengan connection string Supabase. Jangan unggah `.env`.
-3. Isi `CLIENT_ORIGIN=http://localhost:5173` dan `NODE_ENV=development` pada `server/.env`. Tabel, indeks, serta kolom Arsip untuk database yang sudah ada dibuat atau ditambahkan otomatis saat API pertama kali dijalankan.
+3. Isi `CLIENT_ORIGIN=http://localhost:5173` dan `NODE_ENV=development` pada `server/.env`. Tabel dan indeks dibuat otomatis saat API pertama kali dijalankan; perintah seed menambahkan akun dan memigrasikan data lama ke akun demo.
 4. Salin `client/.env.example` menjadi `client/.env`. Untuk lokal, gunakan `VITE_API_BASE_URL=http://localhost:5000/api`.
 5. Dari root project jalankan `npm install`, `npm install --prefix server`, dan `npm install --prefix client`.
-6. Untuk data demonstrasi, jalankan `npm run seed --prefix server`.
+6. Untuk data demonstrasi, jalankan `npm run seed --prefix server`. Akun demo: ID `admin`, password `admin123` (admin); ID `user`, password `user12345` (pengguna). Di produksi, isi `SEED_ADMIN_PASSWORD` dan `SEED_USER_PASSWORD` dengan password kuat minimal 12 karakter sebelum menjalankan seed; seed produksi menolak password kosong/pendek.
 7. Jalankan backend dengan `npm run dev --prefix server` dan frontend pada terminal lain dengan `npm run dev --prefix client`. Buka alamat Vite yang ditampilkan (umumnya `http://localhost:5173`).
 8. Jalankan tes dengan `npm test --prefix server` dan `npm test --prefix client`; build frontend dengan `npm run build --prefix client`.
 
 ### Endpoint API
 
-Semua endpoint memakai prefix `/api`: `GET /health`, `GET /methods`, CRUD `/beans` dan `/brews`, daftar arsip `GET /archive/beans` dan `GET /archive/brews`, pemulihan `PATCH /archive/{beans|brews}/:id/restore`, penghapusan permanen `DELETE /archive/{beans|brews}/:id`, `PATCH /brews/:id/favorite`, serta `GET /stats`. `DELETE /beans/:id` mengarsipkan Biji Kopi beserta Seduhan terkait; `DELETE /brews/:id` mengarsipkan Seduhan. Daftar dan filter menerima query pagination `page` dan `limit`. Error memakai bentuk `{ success, message, errors }`, dengan field dan pesan validasi yang dapat ditampilkan langsung di form. Kolom Arsip ditambahkan secara otomatis saat API berjalan, tanpa menghapus isi tabel.
+Semua endpoint memakai prefix `/api`. Endpoint publik tanpa login: `GET /health`, `GET /methods`, dan `POST /auth/login`. Endpoint sesi: `GET /auth/me` dan `POST /auth/logout`. Endpoint data jurnal, arsip, favorit, serta statistik memerlukan sesi aktif dan otomatis dibatasi ke pemilik akun. `GET /community/brews` menampilkan seduhan publik ke pengguna yang login. Endpoint `/admin/overview` dan `/admin/data` hanya untuk admin; admin dapat mengubah visibilitas melalui `PATCH /admin/brews/:id/visibility`, mengelola seduhan publik melalui `PUT /admin/brews/:id`, dan mengarsipkan seduhan publik melalui `DELETE /admin/brews/:id`. Pengarsipan admin dapat dibatalkan dari Arsip oleh pemilik. `DELETE /beans/:id` mengarsipkan Biji Kopi beserta Seduhan terkait; `DELETE /brews/:id` mengarsipkan Seduhan. Daftar dan filter menerima query pagination `page` dan `limit`. Error memakai bentuk `{ success, message, errors }`, dengan field dan pesan validasi yang dapat ditampilkan langsung di form.
 
 ## Deploy gratis
 
@@ -48,7 +51,7 @@ Urutan deployment:
 
 1. Buat project Supabase dan ambil URI **Transaction pooler** dari **Project Settings → Database → Connection string**. Simpan password database dengan aman.
 2. Push perubahan aplikasi ke GitHub. Vercel akan membangun ulang project backend dari repository.
-3. Pada project backend Vercel (`seduh-log.vercel.app`), tambahkan `DATABASE_URL` dari Supabase di **Settings → Environment Variables** untuk Production, lalu deploy ulang. Pastikan `CLIENT_ORIGIN` berisi origin frontend Vercel tanpa path.
+3. Pada project backend Vercel (`seduh-log.vercel.app`), tambahkan `DATABASE_URL` dari Supabase di **Settings → Environment Variables** untuk Production, lalu deploy ulang. Pastikan `CLIENT_ORIGIN` berisi origin frontend Vercel tanpa path. Ganti password demo melalui `SEED_ADMIN_PASSWORD` dan `SEED_USER_PASSWORD` sebelum menjalankan seed produksi.
 4. Pada project frontend Vercel, pastikan `VITE_API_BASE_URL` mengarah ke backend, misalnya `https://seduh-log.vercel.app/api`, lalu deploy ulang jika nilainya berubah.
 5. Setelah deployment selesai, periksa `https://seduh-log.vercel.app/api/health` dan buka aplikasi. Supabase Free dapat memiliki batas penggunaan dan dapat pause saat lama tidak aktif.
 
@@ -60,10 +63,11 @@ Urutan deployment:
 
 ## Keputusan Desain
 
-- Belum ada autentikasi atau pemisahan data antar pengguna; seluruh perubahan termasuk pengarsipan berlaku pada data bersama.
+- Akun dibuat melalui seed (belum tersedia pendaftaran mandiri atau UI pembuatan akun admin).
 - Supabase PostgreSQL digunakan untuk penyimpanan persistensi. Skrip seed memasukkan 17 Biji Kopi dan 50 seduhan contoh hanya ketika database kosong; seed tidak menghapus data yang sudah ada.
+- Kredensial demo lokal tersedia di [`AKUN_DEMO.txt`](./AKUN_DEMO.txt); jangan gunakan password demo di produksi.
 - Penghapusan biasa memindahkan data ke Arsip. Penghapusan permanen Biji Kopi juga menghapus semua Seduhan terkait dan hanya dapat dilakukan setelah konfirmasi; pemulihan hanya mengembalikan Seduhan yang sebelumnya ikut diarsipkan bersama Biji Kopi tersebut.
-- Antarmuka menggunakan bahasa Indonesia dan dirancang mobile-first dengan navigasi lima tab.
+- Antarmuka menggunakan bahasa Indonesia dan dirancang mobile-first.
 - Informasi pengembang pada Profil dikelola terpusat di `client/src/config/profile.js`.
 - Timer menyimpan timestamp saat berjalan, bukan menambahkan durasi berdasarkan jumlah interval, agar tetap akurat saat tab tidak aktif.
 

@@ -1,12 +1,27 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { DataType, newDb } from 'pg-mem';
-import request from 'supertest';
+import supertest from 'supertest';
 import app from '../src/app.js';
 import { closePool, getPool, initializeDatabase, setPoolForTests } from '../src/db/pool.js';
 import { seedDatabase } from '../src/seed.js';
+import { hashPassword } from '../src/middleware/auth.js';
 
 let memoryPool;
+let authToken;
+let adminToken;
+let userId;
+const request = app => {
+  const agent = supertest(app);
+  return new Proxy(agent, {
+    get(target, property) {
+      if (['get', 'post', 'put', 'patch', 'delete'].includes(property)) {
+        return (...args) => target[property](...args).set('Authorization', `Bearer ${authToken}`);
+      }
+      return Reflect.get(target, property, target);
+    }
+  });
+};
 beforeAll(async () => {
   const db = newDb();
   db.public.registerFunction({
@@ -19,6 +34,10 @@ beforeAll(async () => {
   memoryPool = new Pool();
   setPoolForTests(memoryPool);
   await initializeDatabase();
+  await seedDatabase();
+  userId = (await getPool().query("SELECT id FROM users WHERE login_id = 'user'")).rows[0].id;
+  authToken = (await supertest(app).post('/api/auth/login').send({ loginId: 'user', password: 'user12345' }).expect(200)).body.data.token;
+  adminToken = (await supertest(app).post('/api/auth/login').send({ loginId: 'admin', password: 'admin123' }).expect(200)).body.data.token;
 });
 beforeEach(async () => {
   await getPool().query('DELETE FROM brews');
@@ -28,13 +47,56 @@ afterAll(async () => { await closePool(); });
 
 async function addBean() {
   const { rows } = await getPool().query(
-    `INSERT INTO beans (id, name, origin) VALUES ($1, 'Kopi Gayo', 'Aceh') RETURNING id`,
-    [randomUUID()]
+    `INSERT INTO beans (id, user_id, name, origin) VALUES ($1, $2, 'Kopi Gayo', 'Aceh') RETURNING id`,
+    [randomUUID(), userId]
   );
   return rows[0].id;
 }
 
 describe('SeduhLog API', () => {
+  it('mewajibkan login dan memisahkan data antar akun', async () => {
+    await supertest(app).get('/api/beans').expect(401);
+    const bean = await addBean();
+    const secondUserId = randomUUID();
+    await getPool().query(
+      'INSERT INTO users (id, login_id, password_hash, role) VALUES ($1, $2, $3, $4)',
+      [secondUserId, 'user-dua', hashPassword('password-dua'), 'user']
+    );
+    const secondToken = (await supertest(app).post('/api/auth/login').send({ loginId: 'user-dua', password: 'password-dua' }).expect(200)).body.data.token;
+    const adminRequest = supertest(app);
+    await adminRequest.get(`/api/beans/${bean}`).set('Authorization', `Bearer ${secondToken}`).expect(404);
+    await adminRequest.get('/api/admin/overview').set('Authorization', `Bearer ${authToken}`).expect(403);
+    const overview = await adminRequest.get('/api/admin/overview').set('Authorization', `Bearer ${adminToken}`).expect(200);
+    expect(overview.body.data.users).toHaveLength(3);
+    expect(Number(overview.body.data.totals.users)).toBe(3);
+    const inventory = await adminRequest.get('/api/admin/data?type=beans').set('Authorization', `Bearer ${adminToken}`).expect(200);
+    expect(inventory.body.meta.total).toBe(1);
+    expect(inventory.body.data[0]).toMatchObject({ id: bean, ownerLoginId: 'user' });
+  });
+  it('membatasi seduhan publik ke pengguna login dan mengizinkan admin memoderasinya', async () => {
+    const bean = await addBean();
+    const created = await request(app).post('/api/brews').send({
+      bean, method: 'v60', doseGrams: 15, waterGrams: 240, grindSize: 'medium', rating: 4, isPublic: true, notes: 'Rasa floral'
+    }).expect(201);
+    const brewId = created.body.data.id;
+    const publicFeed = await request(app).get('/api/community/brews').expect(200);
+    expect(publicFeed.body.data[0].ownerLoginId).toBe('user');
+    const otherFeed = await supertest(app).get('/api/community/brews').set('Authorization', `Bearer ${adminToken}`).expect(200);
+    expect(otherFeed.body.data[0].id).toBe(brewId);
+    const changed = await supertest(app).patch(`/api/admin/brews/${brewId}/visibility`)
+      .set('Authorization', `Bearer ${adminToken}`).send({ isPublic: false }).expect(200);
+    expect(changed.body.data.isPublic).toBe(false);
+    const privateInventory = await supertest(app).get('/api/admin/data?type=brews').set('Authorization', `Bearer ${adminToken}`).expect(200);
+    expect(privateInventory.body.data[0]).toMatchObject({ id: brewId, isPublic: false, ownerLoginId: 'user' });
+    expect((await request(app).get('/api/community/brews')).body.meta.total).toBe(0);
+    await supertest(app).patch(`/api/admin/brews/${brewId}/visibility`)
+      .set('Authorization', `Bearer ${adminToken}`).send({ isPublic: true }).expect(200);
+    await supertest(app).put(`/api/admin/brews/${brewId}`).set('Authorization', `Bearer ${adminToken}`)
+      .send({ rating: 5, notes: 'Catatan dimoderasi admin' }).expect(200);
+    expect((await request(app).get(`/api/brews/${brewId}`)).body.data.rating).toBe(5);
+    await supertest(app).delete(`/api/admin/brews/${brewId}`).set('Authorization', `Bearer ${adminToken}`).expect(200);
+    expect((await request(app).get('/api/community/brews')).body.meta.total).toBe(0);
+  });
   it('menambahkan seed contoh hanya ke database kosong', async () => {
     const seeded = await seedDatabase();
     expect(seeded).toEqual({ seeded: true, beanCount: 17, brewCount: 50 });
@@ -75,21 +137,31 @@ describe('SeduhLog API', () => {
   });
   it('mengarsipkan Biji Kopi beserta Seduhan terkait dan memulihkannya bersama', async () => {
     const bean = await addBean();
-    const brew = await request(app).post('/api/brews').send({ bean, method: 'v60', doseGrams: 15, waterGrams: 240, grindSize: 'medium', rating: 4 }).expect(201);
+    const privateBrew = await request(app).post('/api/brews').send({ bean, method: 'v60', doseGrams: 15, waterGrams: 240, grindSize: 'medium', rating: 4 }).expect(201);
+    const publicBrew = await request(app).post('/api/brews').send({
+      bean, method: 'v60', doseGrams: 16, waterGrams: 250, grindSize: 'medium', rating: 5, isPublic: true
+    }).expect(201);
     const archived = await request(app).delete(`/api/beans/${bean}`).expect(200);
-    expect(archived.body.data.archivedBrews).toBe(1);
+    expect(archived.body.data.archivedBrews).toBe(2);
     expect((await request(app).get('/api/beans')).body.meta.total).toBe(0);
     expect((await request(app).get('/api/brews')).body.meta.total).toBe(0);
     expect((await request(app).get('/api/stats')).body.data.totalBrews).toBe(0);
     expect((await request(app).get('/api/stats')).body.data.totalBeans).toBe(0);
     expect((await request(app).get('/api/archive/beans')).body.meta.total).toBe(1);
-    expect((await request(app).get('/api/archive/brews')).body.meta.total).toBe(1);
-    await request(app).patch(`/api/archive/brews/${brew.body.data.id}/restore`).expect(409);
+    const archivedBrews = await request(app).get('/api/archive/brews');
+    expect(archivedBrews.body.meta.total).toBe(2);
+    expect(archivedBrews.body.data.map(brew => brew.id)).toEqual(expect.arrayContaining([
+      privateBrew.body.data.id, publicBrew.body.data.id
+    ]));
     await request(app).post('/api/brews').send({ bean, method: 'v60', doseGrams: 15, waterGrams: 240, rating: 4 }).expect(404);
     const restored = await request(app).patch(`/api/archive/beans/${bean}/restore`).expect(200);
-    expect(restored.body.data.restoredBrews).toBe(1);
+    expect(restored.body.data.restoredBrews).toBe(2);
     expect((await request(app).get('/api/beans')).body.meta.total).toBe(1);
-    expect((await request(app).get('/api/brews')).body.meta.total).toBe(1);
+    expect((await request(app).get('/api/brews')).body.meta.total).toBe(2);
+    const restoredPrivateBrew = await request(app).get(`/api/brews/${privateBrew.body.data.id}`).expect(200);
+    const restoredPublicBrew = await request(app).get(`/api/brews/${publicBrew.body.data.id}`).expect(200);
+    expect(restoredPrivateBrew.body.data.isPublic).toBe(false);
+    expect(restoredPublicBrew.body.data.isPublic).toBe(true);
   });
   it('memulihkan dan menghapus permanen Seduhan melalui Arsip', async () => {
     const bean = await addBean();

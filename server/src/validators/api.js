@@ -52,6 +52,7 @@ export const brewSchema = z.object({
   brewTimeSeconds: optionalNumber(z.coerce.number({ invalid_type_error: 'Waktu seduh harus berupa angka' }).min(0, 'Waktu seduh minimal 0 detik').max(86400, 'Waktu seduh maksimal 86400 detik')),
   tdsPercent: optionalNumber(z.coerce.number({ invalid_type_error: 'TDS harus berupa angka' }).min(0, 'TDS minimal 0%').max(20, 'TDS maksimal 20%')),
   rating: z.coerce.number({ invalid_type_error: 'Pilih rating Seduhan' }).int().min(1, 'Rating minimal 1 bintang').max(5, 'Rating maksimal 5 bintang'),
+  isPublic: z.boolean().optional(),
   cupping: cuppingSchema.optional(),
   tasteTags: z.array(z.string()).max(8, 'Tag rasa maksimal 8 pilihan').optional(),
   notes: z.string().max(1000, 'Catatan Seduhan maksimal 1000 karakter').optional().or(z.literal('')),

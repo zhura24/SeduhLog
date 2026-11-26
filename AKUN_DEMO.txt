@@ -1,0 +1,20 @@
+AKUN DEMO SEDUHLOG
+==================
+
+Hanya untuk pengembangan/demo lokal. Jangan gunakan password ini di produksi.
+
+Admin
+ID       : admin
+Password : admin123
+Peran    : admin
+
+Pengguna
+ID       : user
+Password : user12345
+Peran    : user
+
+Siapkan akun dengan menjalankan:
+  npm run seed --prefix server
+
+Di produksi, atur SEED_ADMIN_PASSWORD dan SEED_USER_PASSWORD dengan password
+yang berbeda dan kuat (minimal 12 karakter) sebelum menjalankan seed.
