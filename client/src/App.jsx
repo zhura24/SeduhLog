@@ -1317,19 +1317,25 @@ function ProfilePage() {
   };
   const updatePassword=(field,value)=>setPasswords(current=>({...current,[field]:value}));
   return <main><PageHeader title="Profil" eyebrow="AKUN SEDUHLOG"/>
-    <Card className="account-card"><div className="shortcut-icon"><RoleIcon size={20}/></div><div><div className="eyebrow">AKUN AKTIF</div><b>@{user.loginId}</b><small>Peran: {user.role==='admin'?'Admin':'Pengguna'}</small></div><button className="button button-small button-outline" onClick={onLogout}><LogOut size={15}/> Keluar</button></Card>
-    {user.role==='admin'&&<Link className="profile-shortcut card" to="/admin"><span className="shortcut-icon"><ShieldCheck size={19}/></span><span><b>Panel admin</b><small>Pantau akun dan kelola seduhan publik</small></span><ChevronRight size={18}/></Link>}
-    <Card className="account-password-card"><div className="eyebrow">KEAMANAN AKUN</div><h2>Ganti password</h2><p>Masukkan password saat ini dan pilih password baru minimal 8 karakter. Sesi di perangkat lain akan dikeluarkan.</p>
+    <Card className="account-card">
+      <div className="account-avatar"><RoleIcon size={22}/></div>
+      <div className="account-summary"><div className="eyebrow">AKUN AKTIF</div><b>@{user.loginId}</b><small>{user.role==='admin'?'Administrator':'Pengguna SeduhLog'}</small></div>
+      <button className="button button-small button-outline" onClick={onLogout}><LogOut size={15}/> Keluar</button>
+    </Card>
+    <Card className="account-password-card">
+      <div className="security-heading"><span className="security-icon"><ShieldCheck size={19}/></span><div><div className="eyebrow">KEAMANAN AKUN</div><h2>Ubah password</h2></div></div>
+      <p>Gunakan password saat ini untuk mengatur password baru. Sesi di perangkat lain akan dikeluarkan setelah perubahan berhasil.</p>
       <form className="account-password-form" onSubmit={submitPassword}>
-        <div className="field"><label htmlFor="current-account-password">Password saat ini</label><input id="current-account-password" type="password" autoComplete="current-password" required maxLength={200} value={passwords.currentPassword} onChange={event=>updatePassword('currentPassword',event.target.value)}/></div>
-        <div className="field"><label htmlFor="new-account-password">Password baru</label><input id="new-account-password" type="password" autoComplete="new-password" required minLength={8} maxLength={200} value={passwords.newPassword} onChange={event=>updatePassword('newPassword',event.target.value)}/></div>
-        <div className="field"><label htmlFor="confirm-account-password">Ulangi password baru</label><input id="confirm-account-password" type="password" autoComplete="new-password" required minLength={8} maxLength={200} value={passwords.confirmPassword} onChange={event=>updatePassword('confirmPassword',event.target.value)}/></div>
+        <div className="field"><label htmlFor="current-account-password">Password saat ini</label><input id="current-account-password" type="password" autoComplete="current-password" required maxLength={200} value={passwords.currentPassword} onChange={event=>updatePassword('currentPassword',event.target.value)} placeholder="Masukkan password saat ini"/></div>
+        <div className="field"><label htmlFor="new-account-password">Password baru</label><input id="new-account-password" type="password" autoComplete="new-password" required minLength={8} maxLength={200} value={passwords.newPassword} onChange={event=>updatePassword('newPassword',event.target.value)} placeholder="Minimal 8 karakter"/></div>
+        <div className="field"><label htmlFor="confirm-account-password">Konfirmasi password baru</label><input id="confirm-account-password" type="password" autoComplete="new-password" required minLength={8} maxLength={200} value={passwords.confirmPassword} onChange={event=>updatePassword('confirmPassword',event.target.value)} placeholder="Ulangi password baru"/></div>
         {passwordError&&<p className="login-error" role="alert">{passwordError}</p>}
-        <button className="button button-primary full-button" disabled={passwordChange.isPending}>{passwordChange.isPending?'Menyimpan...':'Perbarui password'}<ArrowRight size={17}/></button>
+        <button className="button button-primary full-button" disabled={passwordChange.isPending}>{passwordChange.isPending?'Menyimpan...':'Simpan password baru'}<ArrowRight size={17}/></button>
       </form>
     </Card>
+    {user.role==='admin'&&<Link className="profile-shortcut card" to="/admin"><span className="shortcut-icon"><ShieldCheck size={19}/></span><span><b>Panel admin</b><small>Pantau akun dan kelola seduhan publik</small></span><ChevronRight size={18}/></Link>}
     <PageHeader title="Profil pengembang" eyebrow="TENTANG PEMBUAT"/>
-    <Card className="profile-card"><div className="profile-avatar">FS</div><div className="eyebrow">PENGEMBANG</div><h2>{profile.name}</h2><p>{profile.program}<br/>{profile.university}</p><div className="profile-identity"><span>NIM</span><b>{profile.nim}</b></div><a className="profile-link" href={`https://github.com/${profile.github}`} target="_blank" rel="noreferrer">@{profile.github} <ArrowRight size={15}/></a></Card>
+    <Card className="profile-card"><div className="profile-avatar">{profile.name.split(' ').map(part=>part[0]).slice(0,2).join('')}</div><div className="eyebrow">PENGEMBANG</div><h2>{profile.name}</h2><p>{profile.program}<br/>{profile.university}</p><div className="profile-identity"><span>NIM</span><b>{profile.nim}</b></div><a className="profile-link" href={`https://github.com/${profile.github}`} target="_blank" rel="noreferrer">@{profile.github} <ArrowRight size={15}/></a></Card>
     <Link className="profile-shortcut card" to="/archive"><span className="shortcut-icon"><ArchiveIcon size={19}/></span><span><b>Arsip</b><small>Pulihkan atau hapus data secara permanen</small></span><ChevronRight size={18}/></Link>
     <Link className="profile-shortcut card" to="/about"><span className="shortcut-icon"><Info size={19}/></span><span><b>Tentang aplikasi</b><small>Informasi SeduhLog dan teknologi</small></span><ChevronRight size={18}/></Link>
     <Link className="profile-shortcut card" to="/settings"><span className="shortcut-icon"><Settings size={19}/></span><span><b>Pengaturan aplikasi</b><small>Tema, instalasi, dan cache</small></span><ChevronRight size={18}/></Link>

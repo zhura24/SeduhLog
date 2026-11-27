@@ -1790,10 +1790,17 @@ h2 { font-size: 21px; line-height: 1.14; }
 .account-card > div:nth-child(2) { flex: 1; display: flex; flex-direction: column; gap: 4px; }
 .account-card b { font-size: 13px; }
 .account-card small { color: var(--muted); font-size: 10px; }
+.account-avatar { flex: 0 0 46px; width: 46px; height: 46px; display: grid; place-items: center; border-radius: 15px; color: var(--primary); background: var(--surface-alt); }
+.account-summary { min-width: 0; }
+.account-summary .eyebrow { margin-bottom: 2px; }
+.account-summary b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .account-password-card { margin-top: 14px; padding: 17px; }
 .account-password-card h2 { margin: 4px 0 6px; font-size: 18px; }
 .account-password-card > p { margin: 0 0 14px; color: var(--muted); font-size: 11px; line-height: 1.55; }
 .account-password-form .field { margin: 12px 0; }
+.security-heading { margin-bottom: 10px; display: flex; align-items: center; gap: 10px; }
+.security-heading h2 { margin: 3px 0 0; font-size: 18px; }
+.security-icon { flex: 0 0 40px; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 13px; color: var(--primary); background: var(--surface-alt); }
 .community-intro { margin: -12px 0 18px; color: var(--muted); font-size: 12px; line-height: 1.6; }
 .home-community-link { width: fit-content; margin-top: 12px; display: inline-flex; align-items: center; gap: 7px; color: var(--primary); font-size: 10px; font-weight: 700; }
 .brew-owner { display: block; margin-top: 5px; color: var(--muted); font-size: 10px; }
