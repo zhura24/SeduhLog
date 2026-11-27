@@ -7,6 +7,7 @@
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
     "seed": "node src/seed.js",
+    "seed:admin": "node src/seed.js --admin-only",
     "test": "vitest run"
   },
   "dependencies": {

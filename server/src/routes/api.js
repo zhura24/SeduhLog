@@ -3,7 +3,7 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { getPool } from '../db/pool.js';
 import { asyncHandler, badRequest, response } from '../middleware/errors.js';
-import { changePassword, login, logout, register, requireAdmin, requireAuth } from '../middleware/auth.js';
+import { changePassword, login, logout, register, requireAdmin, requireAuth, requireUser } from '../middleware/auth.js';
 import { getHealth, getMethods } from '../controllers/meta.js';
 import { beanSchema, brewSchema } from '../validators/api.js';
 
@@ -95,6 +95,29 @@ const brewSelect = `SELECT r.*, b.name AS bean_name, b.origin AS bean_origin FRO
 const brewSelectWithOwner = `SELECT r.*, b.name AS bean_name, b.origin AS bean_origin,
   u.login_id AS owner_login_id, u.role AS owner_role
   FROM brews r JOIN beans b ON b.id = r.bean_id JOIN users u ON u.id = r.user_id`;
+const detailedBrewSelect = `SELECT r.*, b.id AS bean_id, b.name AS bean_name, b.origin AS bean_origin,
+  b.roaster AS bean_roaster, b.process AS bean_process, b.roast_level AS bean_roast_level,
+  b.variety AS bean_variety, b.altitude_masl AS bean_altitude_masl, b.roast_date AS bean_roast_date,
+  b.flavor_notes AS bean_flavor_notes, b.image_url AS bean_image_url, b.notes AS bean_notes,
+  b.created_at AS bean_created_at, b.updated_at AS bean_updated_at,
+  u.login_id AS owner_login_id, u.role AS owner_role
+  FROM brews r JOIN beans b ON b.id = r.bean_id JOIN users u ON u.id = r.user_id`;
+const detailedBrewFromRow = row => brewFromRow(row, beanFromRow({
+  id: row.bean_id, name: row.bean_name, origin: row.bean_origin, roaster: row.bean_roaster,
+  process: row.bean_process, roast_level: row.bean_roast_level, variety: row.bean_variety,
+  altitude_masl: row.bean_altitude_masl, roast_date: row.bean_roast_date, flavor_notes: row.bean_flavor_notes,
+  image_url: row.bean_image_url, notes: row.bean_notes, created_at: row.bean_created_at, updated_at: row.bean_updated_at
+}));
+const detailedBrewById = async (id, accessCondition, accessValues) => {
+  checkId(id);
+  const { rows } = await getPool().query(
+    `${detailedBrewSelect}
+     WHERE r.id = $1 AND ${accessCondition} AND r.archived_at IS NULL AND b.archived_at IS NULL`,
+    [id, ...accessValues]
+  );
+  if (!rows[0]) throw notFound();
+  return detailedBrewFromRow(rows[0]);
+};
 
 router.get('/health', getHealth);
 router.get('/methods', getMethods);
@@ -170,6 +193,15 @@ router.get('/admin/data', requireAdmin, asyncHandler(async (req, res) => {
   })), 'Berhasil', { page, limit, total: count.rows[0].total, totalPages: Math.ceil(count.rows[0].total / limit) });
 }));
 
+router.get('/admin/brews/:id', requireAdmin, asyncHandler(async (req, res) => {
+  const brew = await detailedBrewById(
+    req.params.id,
+    'r.is_public = true',
+    []
+  );
+  response(res, brew);
+}));
+
 router.patch('/admin/brews/:id/visibility', requireAdmin, asyncHandler(async (req, res) => {
   checkId(req.params.id);
   if (typeof req.body?.isPublic !== 'boolean') throw badRequest('Status publik harus berupa true atau false');
@@ -242,6 +274,7 @@ router.get('/community/brews', asyncHandler(async (req, res) => {
   })), 'Berhasil', { page, limit, total: count.rows[0].total, totalPages: Math.ceil(count.rows[0].total / limit) });
 }));
 
+router.use('/archive', requireUser);
 router.get('/archive/beans', asyncHandler(async (req, res) => {
   const { page, limit } = pageParams(req.query);
   const [items, count, brewCounts] = await Promise.all([
@@ -322,6 +355,7 @@ router.delete('/archive/brews/:id', asyncHandler(async (req, res) => {
   response(res, null, 'Seduhan dihapus permanen');
 }));
 
+router.use('/beans', requireUser);
 router.get('/beans', asyncHandler(async (req, res) => {
   const { page, limit } = pageParams(req.query);
   const clauses = ['user_id = $1', 'archived_at IS NULL'];
@@ -401,6 +435,7 @@ router.delete('/beans/:id', asyncHandler(async (req, res) => {
   response(res, { archivedBrews: result }, 'Biji Kopi dan Seduhan terkait dipindahkan ke Arsip');
 }));
 
+router.use('/brews', requireUser);
 router.get('/brews', asyncHandler(async (req, res) => {
   const { page, limit } = pageParams(req.query);
   const clauses = ['r.user_id = $1', 'r.archived_at IS NULL'];
@@ -448,29 +483,12 @@ router.post('/brews', asyncHandler(async (req, res) => {
 }));
 
 router.get('/brews/:id', asyncHandler(async (req, res) => {
-  checkId(req.params.id);
-  const { rows } = await getPool().query(
-    `SELECT r.*, b.id AS bean_id, b.name AS bean_name, b.origin AS bean_origin,
-      b.roaster AS bean_roaster, b.process AS bean_process, b.roast_level AS bean_roast_level,
-      b.variety AS bean_variety, b.altitude_masl AS bean_altitude_masl, b.roast_date AS bean_roast_date,
-      b.flavor_notes AS bean_flavor_notes, b.image_url AS bean_image_url, b.notes AS bean_notes,
-      b.created_at AS bean_created_at, b.updated_at AS bean_updated_at,
-      u.login_id AS owner_login_id, u.role AS owner_role
-     FROM brews r JOIN beans b ON b.id = r.bean_id
-     JOIN users u ON u.id = r.user_id
-     WHERE r.id = $1 AND (r.user_id = $2 OR r.is_public = true OR $3 = 'admin')
-       AND (b.user_id = r.user_id OR r.is_public = true OR $3 = 'admin')
-       AND r.archived_at IS NULL AND b.archived_at IS NULL`, [req.params.id, req.user.id, req.user.role]
+  const brew = await detailedBrewById(
+    req.params.id,
+    '(r.user_id = $2 OR r.is_public = true OR $3 = \'admin\') AND (b.user_id = r.user_id OR r.is_public = true OR $3 = \'admin\')',
+    [req.user.id, req.user.role]
   );
-  if (!rows[0]) throw Object.assign(new Error('Data tidak ditemukan'), { status: 404 });
-  const row = rows[0];
-  const bean = beanFromRow({
-    id: row.bean_id, name: row.bean_name, origin: row.bean_origin, roaster: row.bean_roaster,
-    process: row.bean_process, roast_level: row.bean_roast_level, variety: row.bean_variety,
-    altitude_masl: row.bean_altitude_masl, roast_date: row.bean_roast_date, flavor_notes: row.bean_flavor_notes,
-    image_url: row.bean_image_url, notes: row.bean_notes, created_at: row.bean_created_at, updated_at: row.bean_updated_at
-  });
-  response(res, brewFromRow(row, bean));
+  response(res, brew);
 }));
 
 router.put('/brews/:id', asyncHandler(async (req, res) => {
@@ -521,7 +539,7 @@ router.delete('/brews/:id', asyncHandler(async (req, res) => {
   response(res, null, 'Seduhan dipindahkan ke Arsip');
 }));
 
-router.get('/stats', asyncHandler(async (req, res) => {
+router.get('/stats', requireUser, asyncHandler(async (req, res) => {
   const pool = getPool();
   const [totals, average, favorite, topBean, breakdown, recentDates] = await Promise.all([
     pool.query(`SELECT (SELECT COUNT(*)::int FROM brews WHERE user_id = $1 AND archived_at IS NULL) AS total_brews,

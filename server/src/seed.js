@@ -120,12 +120,58 @@ export async function seedDatabase() {
   }
 }
 
+export async function seedAdminAccount() {
+  const password = process.env.SEED_ADMIN_PASSWORD || seedUsers[0].password;
+  if (process.env.NODE_ENV === 'production' && password.length < 12) {
+    throw new Error('Production membutuhkan SEED_ADMIN_PASSWORD minimal 12 karakter sebelum menambahkan admin');
+  }
+
+  await initializeDatabase();
+  const client = await getPool().connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      'SELECT id, role FROM users WHERE login_id = $1 FOR UPDATE',
+      [seedUsers[0].loginId]
+    );
+    if (rows[0] && rows[0].role !== 'admin') {
+      throw new Error('ID admin sudah digunakan dengan role berbeda');
+    }
+
+    if (rows[0]) {
+      await client.query(
+        'UPDATE users SET password_hash = $1 WHERE id = $2',
+        [hashPassword(password), rows[0].id]
+      );
+    } else {
+      await client.query(
+        'INSERT INTO users (id, login_id, password_hash, role) VALUES ($1, $2, $3, $4)',
+        [seedUsers[0].id, seedUsers[0].loginId, hashPassword(password), seedUsers[0].role]
+      );
+    }
+    await client.query('COMMIT');
+    return { created: !rows[0] };
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    const result = await seedDatabase();
-    process.stdout.write(result.seeded
-      ? `Seed berhasil: ${result.beanCount} biji kopi dan ${result.brewCount} seduhan.\n`
-      : 'Database sudah berisi data; seed dilewati agar data yang ada tidak tertimpa.\n');
+    if (process.argv.includes('--admin-only')) {
+      const result = await seedAdminAccount();
+      process.stdout.write(result.created
+        ? 'Akun admin berhasil ditambahkan.\n'
+        : 'Password akun admin berhasil diperbarui.\n');
+    } else {
+      const result = await seedDatabase();
+      process.stdout.write(result.seeded
+        ? `Seed berhasil: ${result.beanCount} biji kopi dan ${result.brewCount} seduhan.\n`
+        : 'Database sudah berisi data; seed dilewati agar data yang ada tidak tertimpa.\n');
+    }
   } catch (error) {
     console.error(`Seed gagal: ${error.message}`);
     process.exitCode = 1;

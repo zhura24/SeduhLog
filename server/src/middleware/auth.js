@@ -210,3 +210,10 @@ export function requireAdmin(req, res, next) {
   }
   next();
 }
+
+export function requireUser(req, res, next) {
+  if (req.user?.role !== 'user') {
+    return res.status(403).json({ success: false, message: 'Fitur ini khusus akun pengguna', errors: [] });
+  }
+  next();
+}

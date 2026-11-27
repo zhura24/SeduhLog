@@ -7,9 +7,9 @@ SeduhLog adalah aplikasi jurnal seduh kopi untuk menyimpan resep, profil Biji Ko
 - Splash-screen pembuka dengan tiga tahap onboarding, ilustrasi cangkir dan biji yang dianimasikan, serta tata letak responsif untuk ponsel dan desktop.
 - Dashboard dengan statistik dan grafik seduhan 8 minggu.
 - Pengelolaan koleksi Biji Kopi dan jurnal seduhan, pencarian, filter, pagination, favorit, serta detail data.
-- Login dan pendaftaran mandiri dengan ID/password. Akun baru mendapat peran pengguna; akun admin disiapkan terpisah. Jurnal serta koleksi Biji Kopi dipisahkan per akun.
+- Login dan pendaftaran mandiri dengan ID/password. Akun baru mendapat peran pengguna; akun admin disiapkan terpisah. Pengguna memiliki jurnal dan koleksi pribadi, sedangkan admin diarahkan ke panel pemantauan tanpa koleksi atau daftar seduhan pribadi.
 - Seduhan dapat disimpan pribadi atau dibagikan ke halaman komunitas yang hanya bisa dibuka setelah login.
-- Panel admin untuk memantau akun dan seluruh data, mengatur visibilitas seduhan, mengedit seduhan publik, dan mengarsipkan seduhan publik.
+- Panel admin untuk memantau akun, seluruh koleksi Biji Kopi, dan seduhan pengguna. Admin dapat mengatur visibilitas, mengedit, dan mengarsipkan seduhan publik; endpoint jurnal pribadi khusus akun pengguna.
 - Arsip untuk Biji Kopi dan Seduhan per akun. Mengarsipkan Biji Kopi mengarsipkan semua Seduhan aktif terkait, baik publik maupun pribadi; mengarsipkan Seduhan saja tidak mengarsipkan Biji Kopinya. Memulihkan Biji Kopi hanya memulihkan Seduhan yang ikut diarsipkan bersamanya.
 - Pesan validasi ditampilkan pada kolom terkait dan dirangkum agar pengguna tahu bagian yang perlu diperbaiki.
 - Timer resep seduh dengan langkah, rasio, suhu, progress, bunyi, getar, dan dukungan Wake Lock bila tersedia.
@@ -43,7 +43,7 @@ Prasyarat: Node.js 20+ dan npm.
 
 ### Endpoint API
 
-Semua endpoint memakai prefix `/api`. Endpoint publik tanpa login: `GET /health`, `GET /methods`, `POST /auth/login`, dan `POST /auth/register`. Pendaftaran mandiri membuat akun berperan `user`; akun admin tetap dibuat melalui seed. Password pendaftaran minimal 8 karakter dan ID harus unik. Sesi aktif dapat mengganti password melalui `PATCH /auth/password` setelah mengirim password saat ini; sesi lain pada akun tersebut dicabut. Endpoint sesi lainnya: `GET /auth/me` dan `POST /auth/logout`. Endpoint data jurnal, arsip, favorit, serta statistik memerlukan sesi aktif dan otomatis dibatasi ke pemilik akun. `GET /community/brews` menampilkan seduhan publik ke pengguna yang login. Endpoint `/admin/overview` dan `/admin/data` hanya untuk admin; admin dapat mengubah visibilitas melalui `PATCH /admin/brews/:id/visibility`, mengelola seduhan publik melalui `PUT /admin/brews/:id`, dan mengarsipkan seduhan publik melalui `DELETE /admin/brews/:id`. Pengarsipan admin dapat dibatalkan dari Arsip oleh pemilik. `DELETE /beans/:id` mengarsipkan Biji Kopi beserta semua Seduhan aktif terkait, publik maupun pribadi; `DELETE /brews/:id` mengarsipkan Seduhan saja. Daftar dan filter menerima query pagination `page` dan `limit`. Error memakai bentuk `{ success, message, errors }`, dengan field dan pesan validasi yang dapat ditampilkan langsung di form.
+Semua endpoint memakai prefix `/api`. Endpoint publik tanpa login: `GET /health`, `GET /methods`, `POST /auth/login`, dan `POST /auth/register`. Pendaftaran mandiri membuat akun berperan `user`; akun admin tetap dibuat melalui seed. Password pendaftaran minimal 8 karakter dan ID harus unik. Sesi aktif dapat mengganti password melalui `PATCH /auth/password` setelah mengirim password saat ini; sesi lain pada akun tersebut dicabut. Endpoint sesi lainnya: `GET /auth/me` dan `POST /auth/logout`. Endpoint koleksi, seduhan pribadi, arsip, favorit, dan statistik hanya untuk akun `user`; admin mendapat 403 dan memakai panel admin untuk pemantauan. `GET /community/brews` menampilkan seduhan publik ke pengguna yang login. Endpoint `/admin/overview` dan `/admin/data` hanya untuk admin; `GET /admin/brews/:id` menyediakan detail seduhan publik untuk moderasi. Admin dapat mengubah visibilitas melalui `PATCH /admin/brews/:id/visibility`, mengelola seduhan publik melalui `PUT /admin/brews/:id`, dan mengarsipkan seduhan publik melalui `DELETE /admin/brews/:id`. Pengarsipan admin dapat dibatalkan dari Arsip oleh pemilik. `DELETE /beans/:id` mengarsipkan Biji Kopi beserta semua Seduhan aktif terkait, publik maupun pribadi; `DELETE /brews/:id` mengarsipkan Seduhan saja. Daftar dan filter menerima query pagination `page` dan `limit`. Error memakai bentuk `{ success, message, errors }`, dengan field dan pesan validasi yang dapat ditampilkan langsung di form.
 
 ## Deploy gratis
 
@@ -51,9 +51,10 @@ Urutan deployment:
 
 1. Buat project Supabase dan ambil URI **Transaction pooler** dari **Project Settings → Database → Connection string**. Simpan password database dengan aman.
 2. Push perubahan aplikasi ke GitHub. Vercel akan membangun ulang project backend dari repository.
-3. Pada project backend Vercel (`seduh-log.vercel.app`), tambahkan `DATABASE_URL` dari Supabase di **Settings → Environment Variables** untuk Production, lalu deploy ulang. Pastikan `CLIENT_ORIGIN` berisi origin frontend Vercel tanpa path. Ganti password demo melalui `SEED_ADMIN_PASSWORD` dan `SEED_USER_PASSWORD` sebelum menjalankan seed produksi.
-4. Pada project frontend Vercel, pastikan `VITE_API_BASE_URL` mengarah ke backend, misalnya `https://seduh-log.vercel.app/api`, lalu deploy ulang jika nilainya berubah.
-5. Setelah deployment selesai, periksa `https://seduh-log.vercel.app/api/health` dan buka aplikasi. Supabase Free dapat memiliki batas penggunaan dan dapat pause saat lama tidak aktif.
+3. Pada project backend Vercel (`seduh-log.vercel.app`), tambahkan `DATABASE_URL` dari Supabase di **Settings → Environment Variables** untuk Production, lalu deploy ulang. Pastikan `CLIENT_ORIGIN` berisi origin frontend Vercel tanpa path. Untuk mengisi data awal, atur `SEED_ADMIN_PASSWORD` dan `SEED_USER_PASSWORD` menjadi password kuat minimal 12 karakter sebelum menjalankan seed produksi.
+4. Jika pengguna sudah ada dan hanya perlu menambahkan admin tanpa mengubah password pengguna atau data aplikasi, jalankan `npm run seed:admin --prefix server` dari lingkungan tepercaya yang memakai `DATABASE_URL` produksi, `NODE_ENV=production`, dan `SEED_ADMIN_PASSWORD` unik yang kuat minimal 12 karakter. Perintah ini hanya menambahkan/memperbarui akun admin; tidak menjalankan seed data contoh.
+5. Pada project frontend Vercel, pastikan `VITE_API_BASE_URL` mengarah ke backend, misalnya `https://seduh-log.vercel.app/api`, lalu deploy ulang jika nilainya berubah.
+6. Setelah deployment selesai, periksa `https://seduh-log.vercel.app/api/health` dan buka aplikasi. Supabase Free dapat memiliki batas penggunaan dan dapat pause saat lama tidak aktif.
 
 ## Memasang aplikasi
 
@@ -63,7 +64,7 @@ Urutan deployment:
 
 ## Keputusan Desain
 
-- Pengguna dapat mendaftar sendiri dengan ID dan password; pendaftaran publik selalu membuat peran `user`. Akun admin tetap disediakan melalui seed.
+- Pengguna dapat mendaftar sendiri dengan ID dan password; pendaftaran publik selalu membuat peran `user`. Admin tidak memiliki koleksi jurnal pribadi dan hanya memakai panel pemantauan serta moderasi seduhan publik.
 - Supabase PostgreSQL digunakan untuk penyimpanan persistensi. Skrip seed memasukkan 17 Biji Kopi dan 50 seduhan contoh hanya ketika database kosong; seed tidak menghapus data yang sudah ada.
 - Kredensial demo lokal tersedia di [`AKUN_DEMO.txt`](./AKUN_DEMO.txt); jangan gunakan password demo di produksi.
 - Penghapusan biasa memindahkan data ke Arsip. Penghapusan permanen Biji Kopi juga menghapus semua Seduhan terkait dan hanya dapat dilakukan setelah konfirmasi; pemulihan hanya mengembalikan Seduhan yang sebelumnya ikut diarsipkan bersama Biji Kopi tersebut.

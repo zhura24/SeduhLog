@@ -1329,6 +1329,10 @@ h2 { font-size: 21px; line-height: 1.14; }
   align-items: center;
 }
 
+.bottom-nav.admin-bottom-nav {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+
 .quick-add {
   position: fixed;
   right: max(calc((100vw - 520px)/2 + 16px),16px);

@@ -4,7 +4,7 @@ import { DataType, newDb } from 'pg-mem';
 import supertest from 'supertest';
 import app from '../src/app.js';
 import { closePool, getPool, initializeDatabase, setPoolForTests } from '../src/db/pool.js';
-import { seedDatabase } from '../src/seed.js';
+import { seedAdminAccount, seedDatabase } from '../src/seed.js';
 import { hashPassword, verifyPassword } from '../src/middleware/auth.js';
 
 let memoryPool;
@@ -113,6 +113,12 @@ describe('SeduhLog API', () => {
     const overview = await adminRequest.get('/api/admin/overview').set('Authorization', `Bearer ${adminToken}`).expect(200);
     expect(overview.body.data.users).toHaveLength(3);
     expect(Number(overview.body.data.totals.users)).toBe(3);
+    await adminRequest.get('/api/beans').set('Authorization', `Bearer ${adminToken}`).expect(403);
+    await adminRequest.post('/api/beans').set('Authorization', `Bearer ${adminToken}`)
+      .send({ name: 'Kopi admin', origin: 'Aceh' }).expect(403);
+    await adminRequest.get('/api/brews').set('Authorization', `Bearer ${adminToken}`).expect(403);
+    await adminRequest.get('/api/stats').set('Authorization', `Bearer ${adminToken}`).expect(403);
+    await adminRequest.get('/api/archive/beans').set('Authorization', `Bearer ${adminToken}`).expect(403);
     const inventory = await adminRequest.get('/api/admin/data?type=beans').set('Authorization', `Bearer ${adminToken}`).expect(200);
     expect(inventory.body.meta.total).toBe(1);
     expect(inventory.body.data[0]).toMatchObject({ id: bean, ownerLoginId: 'user' });
@@ -127,9 +133,13 @@ describe('SeduhLog API', () => {
     expect(publicFeed.body.data[0].ownerLoginId).toBe('user');
     const otherFeed = await supertest(app).get('/api/community/brews').set('Authorization', `Bearer ${adminToken}`).expect(200);
     expect(otherFeed.body.data[0].id).toBe(brewId);
+    await supertest(app).get(`/api/admin/brews/${brewId}`).set('Authorization', `Bearer ${authToken}`).expect(403);
+    expect((await supertest(app).get(`/api/admin/brews/${brewId}`)
+      .set('Authorization', `Bearer ${adminToken}`).expect(200)).body.data.ownerLoginId).toBe('user');
     const changed = await supertest(app).patch(`/api/admin/brews/${brewId}/visibility`)
       .set('Authorization', `Bearer ${adminToken}`).send({ isPublic: false }).expect(200);
     expect(changed.body.data.isPublic).toBe(false);
+    await supertest(app).get(`/api/admin/brews/${brewId}`).set('Authorization', `Bearer ${adminToken}`).expect(404);
     const privateInventory = await supertest(app).get('/api/admin/data?type=brews').set('Authorization', `Bearer ${adminToken}`).expect(200);
     expect(privateInventory.body.data[0]).toMatchObject({ id: brewId, isPublic: false, ownerLoginId: 'user' });
     expect((await request(app).get('/api/community/brews')).body.meta.total).toBe(0);
@@ -150,6 +160,35 @@ describe('SeduhLog API', () => {
     expect(Number(counts.rows[0].beans)).toBe(17);
     expect(Number(counts.rows[0].brews)).toBe(50);
     expect((await seedDatabase()).seeded).toBe(false);
+  });
+  it('menambahkan admin tanpa mengubah password pengguna atau data aplikasi', async () => {
+    const userPasswordHash = (await getPool().query(
+      "SELECT password_hash FROM users WHERE login_id = 'user'"
+    )).rows[0].password_hash;
+    const previousAdminPassword = process.env.SEED_ADMIN_PASSWORD;
+    process.env.SEED_ADMIN_PASSWORD = 'password-admin-baru';
+    try {
+      await getPool().query("DELETE FROM users WHERE login_id = 'admin'");
+      expect(await seedAdminAccount()).toEqual({ created: true });
+
+      const adminHash = (await getPool().query(
+        "SELECT password_hash FROM users WHERE login_id = 'admin'"
+      )).rows[0].password_hash;
+      expect(verifyPassword('password-admin-baru', adminHash)).toBe(true);
+      expect((await getPool().query(
+        "SELECT password_hash FROM users WHERE login_id = 'user'"
+      )).rows[0].password_hash).toBe(userPasswordHash);
+      expect(Number((await getPool().query('SELECT COUNT(*) AS count FROM beans')).rows[0].count)).toBe(0);
+      expect(Number((await getPool().query('SELECT COUNT(*) AS count FROM brews')).rows[0].count)).toBe(0);
+
+      process.env.SEED_ADMIN_PASSWORD = 'admin123';
+      expect(await seedAdminAccount()).toEqual({ created: false });
+      adminToken = (await supertest(app).post('/api/auth/login')
+        .send({ loginId: 'admin', password: 'admin123' }).expect(200)).body.data.token;
+    } finally {
+      if (previousAdminPassword === undefined) delete process.env.SEED_ADMIN_PASSWORD;
+      else process.env.SEED_ADMIN_PASSWORD = previousAdminPassword;
+    }
   });
   it('melayani health check', async () => {
     const { body } = await request(app).get('/api/health').expect(200);
