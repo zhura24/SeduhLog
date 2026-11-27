@@ -689,6 +689,7 @@ function BrewCard({ brew, compact = false }) {
 }
 
 function CommunityPage() {
+  const { user } = useOutletContext();
   const query=useInfiniteQuery({
     queryKey:['community','brews'],
     queryFn:({pageParam=1})=>api(`/community/brews?page=${pageParam}&limit=10`),
@@ -697,16 +698,16 @@ function CommunityPage() {
   });
   const items=query.data?.pages.flatMap(page=>page.data)||[];
   return <main><PageHeader title="Seduhan publik" eyebrow="JELAJAHI RACIKAN KOMUNITAS" action={<Globe size={20}/>}/>
-    <BrewSectionTabs/>
+    <BrewSectionTabs admin={user.role==='admin'}/>
     <p className="community-intro">Lihat resep dan catatan rasa yang dibagikan pengguna SeduhLog. Hanya seduhan yang pemiliknya tandai publik yang muncul di sini.</p>
     <DataState query={query} empty="Belum ada seduhan publik. Bagikan seduhan pertamamu dari jurnal.">{items.length?<div className="stack">{items.map(item=><BrewCard key={item.id} brew={item}/>)}</div>:null}</DataState>
     {query.hasNextPage&&<button className="button button-outline load-more" disabled={query.isFetchingNextPage} onClick={()=>query.fetchNextPage()}>{query.isFetchingNextPage?'Memuat...':'Muat lebih banyak'}<ArrowDown size={16}/></button>}
   </main>;
 }
 
-function BrewSectionTabs() {
-  return <nav className="segmented brew-section-tabs" aria-label="Jenis seduhan">
-    <NavLink to="/brews" end className={({isActive})=>isActive?'active':''}><BookOpen size={16}/> Jurnal saya</NavLink>
+function BrewSectionTabs({admin=false}) {
+  return <nav className={`segmented brew-section-tabs ${admin?'admin-brew-section-tabs':''}`} aria-label="Jenis seduhan">
+    {!admin&&<NavLink to="/brews" end className={({isActive})=>isActive?'active':''}><BookOpen size={16}/> Jurnal saya</NavLink>}
     <NavLink to="/brews/public" className={({isActive})=>isActive?'active':''}><Globe size={16}/> Seduhan publik</NavLink>
   </nav>;
 }

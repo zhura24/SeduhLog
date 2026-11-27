@@ -329,6 +329,7 @@ p { line-height: 1.65; }
 .segmented a { min-height: 41px; display: flex; align-items: center; justify-content: center; gap: 7px; border-radius: 10px; color: var(--muted); font-size: 12px; font-weight: 650; text-decoration: none; }
 .segmented a.active { color: var(--primary); background: var(--surface); box-shadow: 0 2px 8px rgba(50,34,22,.08); }
 .brew-section-tabs { margin: -10px 0 14px; }
+.brew-section-tabs.admin-brew-section-tabs { grid-template-columns: 1fr; }
 .calculator-card { margin-top: 15px; padding: 19px; }
 .calculator-card h2 { margin-top: 5px; font-size: 23px; }
 .calculator-card > p { margin: 6px 0 14px; color: var(--muted); font-size: 11px; }
