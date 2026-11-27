@@ -22,11 +22,3 @@ SEED_ADMIN_PASSWORD dan SEED_USER_PASSWORD, bukan password demo di atas.
 
 Di produksi, atur SEED_ADMIN_PASSWORD dan SEED_USER_PASSWORD dengan password
 yang berbeda dan kuat (minimal 12 karakter) sebelum menjalankan seed.
-
-Jika akun pengguna sudah ada di database produksi dan hanya perlu menambahkan
-admin, atur NODE_ENV=production dan SEED_ADMIN_PASSWORD yang kuat (minimal 12
-karakter), lalu jalankan:
-  npm run seed:admin --prefix server
-
-Perintah seed:admin hanya menambahkan atau memperbarui akun admin; akun pengguna
-dan data aplikasi yang sudah ada tidak diubah.

@@ -8,7 +8,7 @@ Dokumen ini merangkum tujuan aplikasi, fitur yang tersedia, rancangan teknis, pe
 
 ## 1. Deskripsi Aplikasi
 
-SeduhLog adalah aplikasi jurnal seduh kopi untuk membantu pengguna mencatat, mengelola, dan meninjau aktivitas menyeduh kopi. Pengguna masuk memakai ID dan password; setiap akun pengguna memiliki koleksi Biji Kopi dan jurnalnya sendiri. Admin tidak memiliki koleksi atau jurnal pribadi dan diarahkan ke panel pemantauan untuk melihat akun serta data aplikasi. Seduhan dapat disimpan pribadi atau dibagikan secara publik kepada pengguna yang login. Admin dapat memantau semua koleksi dan seduhan, serta mengelola visibilitas, mengedit, atau mengarsipkan seduhan publik. Aplikasi juga menyediakan timer interaktif dengan panduan langkah penyeduhan visual dan kalkulator rasio kopi terhadap air untuk pengguna.
+SeduhLog adalah aplikasi jurnal seduh kopi untuk membantu pengguna mencatat, mengelola, dan meninjau aktivitas menyeduh kopi. Pengguna masuk memakai ID dan password; setiap akun memiliki koleksi Biji Kopi dan jurnalnya sendiri. Seduhan dapat disimpan pribadi atau dibagikan secara publik kepada pengguna yang login. Admin dapat memantau akun dan seluruh data, serta mengelola visibilitas dan seduhan publik. Aplikasi juga menyediakan timer interaktif dengan panduan langkah penyeduhan visual dan kalkulator rasio kopi terhadap air.
 
 SeduhLog dibuat sebagai **Progressive Web App (PWA)** dengan antarmuka berbahasa Indonesia dan rancangan mobile-first. Aplikasi dapat dibuka melalui browser dan dipasang ke layar utama perangkat yang mendukung PWA. Data disimpan melalui REST API buatan sendiri ke basis data PostgreSQL yang di-host di Supabase.
 
@@ -97,7 +97,7 @@ Kalkulator rasio dan timer berjalan sepenuhnya di sisi klien (*client-side*), se
 - **Login dan akun**: Autentikasi ID/password dengan peran `user` dan `admin`. Pengguna dapat mendaftar dengan ID unik; endpoint pendaftaran selalu membuat peran `user`, sedangkan akun admin disediakan melalui seed. Password di-hash dengan scrypt; sesi bertoken acak disimpan sebagai hash dan berlaku 30 hari.
 - **Ganti password**: Pemilik akun mengonfirmasi password saat ini sebelum menetapkan password baru minimal 8 karakter. Sistem menyimpan hash scrypt baru dan mencabut sesi perangkat lain, sambil mempertahankan sesi yang sedang digunakan.
 - **Komunitas**: Halaman `/community` menampilkan hanya seduhan yang pemiliknya tandai publik kepada pengguna yang login.
-- **Panel admin**: Halaman `/admin` menampilkan ringkasan pengguna, koleksi biji kopi, dan seduhan lintas akun. Admin tidak memakai endpoint koleksi, jurnal, statistik, atau arsip pribadi; admin dapat mengatur visibilitas seduhan, mengedit, atau mengarsipkan seduhan publik.
+- **Panel admin**: Halaman `/admin` menampilkan ringkasan pengguna, koleksi biji kopi, dan seduhan lintas akun. Admin dapat mengatur visibilitas seduhan, mengedit atau mengarsipkan seduhan publik.
 - **Arsip**: Tempat mengelola data milik akun aktif yang dinonaktifkan sementara. Mengarsipkan Biji Kopi turut mengarsipkan seluruh seduhan aktif terkait, publik maupun pribadi. Mengarsipkan sebuah seduhan tidak mengarsipkan Biji Kopi. Pemulihan Biji Kopi memulihkan hanya seduhan yang ikut terarsip bersamanya; seduhan yang telah diarsipkan mandiri tetap berada di Arsip.
 - **Pengaturan Aplikasi**: Pilihan tema antarmuka (*light mode* / *dark mode* / mengikuti sistem), status konektivitas internet (online/offline), panduan instalasi PWA, serta manajemen pembersihan cache.
 
@@ -191,7 +191,7 @@ Seluruh endpoint API disajikan melalui rute berawalan `/api`:
 | `DELETE` | `/api/archive/brews/:id` | Menghapus permanen catatan seduhan |
 | `GET` | `/api/stats` | Mengambil kalkulasi statistik agregat jurnal seduh |
 
-Selain `GET /api/health`, `GET /api/methods`, dan `POST /api/auth/login`, endpoint API memerlukan sesi aktif. Endpoint admin mewajibkan peran `admin`; endpoint koleksi, jurnal, arsip, dan statistik pribadi mewajibkan peran `user`.
+Selain `GET /api/health`, `GET /api/methods`, dan `POST /api/auth/login`, endpoint API memerlukan sesi aktif. Endpoint admin juga mewajibkan peran `admin`.
 
 ---
 
